@@ -547,7 +547,7 @@ function collide(a, b) {
   if (sev <= 0.5) return;
   const ratioA = b.mass / (a.mass + b.mass) * 1.6, ratioB = a.mass / (a.mass + b.mass) * 1.6;
   for (const [e, o, r] of [[a, b, ratioA], [b, a, ratioB]]) {
-    if (e.kind === 'traffic' || (e.kind === 'rival' && sev > 10)) wreckify(e);
+    if ((e.kind === 'traffic' && sev > 3.5) || (e.kind === 'rival' && sev > 10)) wreckify(e);
     if (sev > 4) { launch(e, sev, r); addDamage(e, sev * .9 * (e.kind === 'player' ? 0 : 1)); }
   }
   const p = a.kind === 'player' ? a : b.kind === 'player' ? b : null;
@@ -607,7 +607,7 @@ function stepBody(e, dt) {
   } else {
     e.y = restH(e); e.vy = 0;
     const settleRoll = (e.kind === 'player' && !e.dead) ? TAU : Math.PI;
-    e.roll += (Math.round(e.roll / settleRoll) * settleRoll - e.roll) * Math.min(1, dt * 7); e.pitch += (Math.round(e.pitch / Math.PI) * Math.PI - e.pitch) * Math.min(1, dt * 7);
+    e.roll += (Math.round(e.roll / settleRoll) * settleRoll - e.roll) * Math.min(1, dt * 7); e.pitch += (Math.round(e.pitch / settleRoll) * settleRoll - e.pitch) * Math.min(1, dt * 7);
     e.wr *= Math.exp(-6 * dt); e.wp *= Math.exp(-6 * dt);
     e.roll += e.wr * dt; e.pitch += e.wp * dt;
   }
@@ -636,7 +636,7 @@ function stepPlayer(e, dt, ip) {
     e.steer += (ip.steer - e.steer) * Math.min(1, dt * 9);
     const maxYaw = (.15 / (1 + Math.max(0, vf) / 60) + .03) * st.hand;
     const err = wrap(-e.steer * maxYaw - e.yaw), gain = Math.abs(err) > 1.0 ? 9 : 30;
-    if (grounded) e.w += (gain * err - 9 * e.w) * dt; else e.w *= Math.exp(-.5 * dt);
+    if (grounded) { e.w += (gain * err - 9 * e.w) * dt; e.w = clamp(e.w, -5, 5); if (Math.abs(e.yaw) > .5) e.yaw += err * Math.min(1, dt * 3); } else e.w *= Math.exp(-.5 * dt);
     if (Math.abs(e.steer) > .1 && grounded && vf > 10 && Math.abs(vl) > 3) { // tyre squeal / slide smoke
       e.smokeT -= dt; if (e.smokeT <= 0) { e.smokeT = .06; smoke(e.x + rx * e.hw * rnd(-1, 1), .25, e.z + hz * -e.hl, .9, .8, .7); }
     }
@@ -674,9 +674,9 @@ function stepTraffic(e, dt) {
     // wrecks never stay slanted across the road: once at rest they pop away
     e.wreckAge = (e.wreckAge || 0) + dt;
     if (gr && sp < 1.5) e.restT = (e.restT || 0) + dt; else e.restT = Math.max(0, (e.restT || 0) - dt * .5);
-    if (e.fade > 0 || e.restT > 1.8 || e.wreckAge > 8) {
+    if (e.fade > 0 || e.restT > .6 || e.wreckAge > 3.2) {
       if (!e.fade) { e.fade = 1e-3; smoke(e.x, .8, e.z, 2.2, 2.6, 1.2, true); }
-      e.fade += dt * 2.2; e.wrap.scale.setScalar(Math.max(.001, 1 - e.fade)); if (e.fade >= 1) e.remove = true;
+      e.fade += dt * 3.5; e.wrap.scale.setScalar(Math.max(.001, 1 - e.fade)); if (e.fade >= 1) e.remove = true;
     }
   }
 }
