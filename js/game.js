@@ -16,10 +16,10 @@ const LANES = [-5.55, -1.85, 1.85, 5.55];   // 0,1 oncoming (left of median), 2,
 const ROAD_HALF = 7.4, WALL_OUT = 7.8, MEDIAN = 0.38;
 const SEG_LEN = 60, NSEG = 10;
 const GRAV = 26;
-const TRAFFIC = [
-  { id: 'compact', mass: 950 }, { id: 'coupe', mass: 1250 }, { id: 'hatchback', mass: 1100 }, { id: 'minivan', mass: 1900 },
-  { id: 'offroad', mass: 2100 }, { id: 'pickup', mass: 2300 }, { id: 'sedan', mass: 1400 }, { id: 'sport', mass: 1300 },
-  { id: 'suv', mass: 2100 }, { id: 'wagon', mass: 1500 },
+const TRAFFIC = [   // spd = cruise-speed multiplier (each model drives like its own kind of car)
+  { id: 'compact', mass: 950, spd: .85 }, { id: 'coupe', mass: 1250, spd: 1.1 }, { id: 'hatchback', mass: 1100, spd: 1.0 }, { id: 'minivan', mass: 1900, spd: .85 },
+  { id: 'offroad', mass: 2100, spd: .95 }, { id: 'pickup', mass: 2300, spd: .9 }, { id: 'sedan', mass: 1400, spd: 1.0 }, { id: 'sport', mass: 1300, spd: 1.18 },
+  { id: 'suv', mass: 2100, spd: 1.0 }, { id: 'wagon', mass: 1500, spd: 1.0 },
 ];
 const PAINTS = ['#d4182b', '#ff7a1a', '#ffc21a', '#7bd62f', '#12b5a0', '#1f6fe0', '#7a3fe0', '#f2f2f2', '#15161a', '#9aa3ad'];
 const TRAFFIC_PAINTS = ['#b3262e', '#2b5fb8', '#dfe3e8', '#1d1f24', '#8a9099', '#d8a21b', '#2f8a4a', '#6d3a8c', '#c85a1e', '#4e6a82'];
@@ -294,16 +294,16 @@ function updateEngine(v, nitro) {
 }
 // ---------- Car catalogue, save data, missions ----------
 const CARS = [
-  { id: 'compact',   name: 'Rust Bucket',        sub: 'It runs. Mostly. Everybody starts here.', maxV: 46, accel: 7.5, hand: .8,  mass: 950,  price: 0 },
-  { id: 'hatchback', name: 'City Hatch',         sub: 'Peppy little commuter',                   maxV: 52, accel: 9,   hand: .92, mass: 1100, price: 1200 },
-  { id: 'sedan',     name: 'Family Sedan',       sub: 'Comfortable and dependable',              maxV: 58, accel: 10,  hand: .95, mass: 1400, price: 3000 },
-  { id: 'wagon',     name: 'Estate Wagon',       sub: 'Room for the whole crew',                 maxV: 62, accel: 10.5, hand: .95, mass: 1500, price: 5000 },
-  { id: 'pickup',    name: 'Crew Pickup',        sub: 'Big bumper, big mass',                    maxV: 58, accel: 9.5, hand: .8,  mass: 2300, price: 7500 },
-  { id: 'offroad',   name: 'Trail Runner 4x4',   sub: 'Heavy, tough, loves a crash',             maxV: 62, accel: 10,  hand: .85, mass: 2100, price: 10000 },
-  { id: 'coupe',     name: 'Classic Coupe',      sub: 'Balanced all-rounder',                    maxV: 70, accel: 12,  hand: 1.0, mass: 1250, price: 16000 },
-  { id: 'sport',     name: 'Street Sport',       sub: 'Light track-day weapon',                  maxV: 78, accel: 13.5, hand: 1.1, mass: 1300, price: 28000 },
-  { id: 'porsche',   name: '911 Carrera 4S',     sub: 'German grand tourer',                     maxV: 85, accel: 15,  hand: 1.12, mass: 1500, price: 48000 },
-  { id: 'lambo',     name: 'Countach LPI 800-4', sub: 'Italian V12 hypercar',                    maxV: 94, accel: 17,  hand: 1.0, mass: 1600, price: 80000 },
+  { id: 'compact',   name: 'Rust Bucket',        sub: 'It runs. Mostly. Everybody starts here.', trait: 'Featherweight: agile, but gets tossed around',  maxV: 46, accel: 7.5,  hand: .8,  brake: 38, nitro: 70,  boost: 1.2, grip: 6.0, armor: 1.15, mass: 950,  price: 0 },
+  { id: 'hatchback', name: 'City Hatch',         sub: 'Peppy little commuter',                   trait: 'Zippy: quick to turn in',                       maxV: 52, accel: 9,    hand: .95, brake: 40, nitro: 75,  boost: 1.25, grip: 6.5, armor: 1.1,  mass: 1100, price: 1200 },
+  { id: 'sedan',     name: 'Family Sedan',       sub: 'Comfortable and dependable',              trait: 'Balanced: no weak spots',                       maxV: 58, accel: 10,   hand: .95, brake: 42, nitro: 80,  boost: 1.3, grip: 6.5, armor: 1.0,  mass: 1400, price: 3000 },
+  { id: 'wagon',     name: 'Estate Wagon',       sub: 'Room for the whole crew',                 trait: 'Stable: big nitro tank, good brakes',           maxV: 62, accel: 10.5, hand: .95, brake: 46, nitro: 95,  boost: 1.3, grip: 6.8, armor: .95,  mass: 1500, price: 5000 },
+  { id: 'pickup',    name: 'Crew Pickup',        sub: 'Big bumper, big mass',                    trait: 'Battering ram: takes less damage, hits hard',   maxV: 58, accel: 9.5,  hand: .8,  brake: 38, nitro: 85,  boost: 1.2, grip: 5.5, armor: .72,  mass: 2300, price: 7500 },
+  { id: 'offroad',   name: 'Trail Runner 4x4',   sub: 'Heavy, tough, loves a crash',             trait: 'Tank: grippy and armored, slower to turn',      maxV: 62, accel: 10,   hand: .85, brake: 43, nitro: 90,  boost: 1.3, grip: 7.4, armor: .68,  mass: 2100, price: 10000 },
+  { id: 'coupe',     name: 'Classic Coupe',      sub: 'Balanced all-rounder',                    trait: 'Smooth: strong nitro punch',                    maxV: 70, accel: 12,   hand: 1.0, brake: 46, nitro: 100, boost: 1.4, grip: 7.0, armor: 1.0,  mass: 1250, price: 16000 },
+  { id: 'sport',     name: 'Street Sport',       sub: 'Light track-day weapon',                  trait: 'Sharp: best brakes and cornering for the price', maxV: 78, accel: 13.5, hand: 1.12, brake: 52, nitro: 110, boost: 1.5, grip: 7.9, armor: .95,  mass: 1300, price: 28000 },
+  { id: 'porsche',   name: '911 Carrera 4S',     sub: 'German grand tourer',                     trait: 'Planted: AWD grip, superb handling',            maxV: 85, accel: 15,   hand: 1.18, brake: 54, nitro: 115, boost: 1.55, grip: 8.4, armor: .85,  mass: 1500, price: 48000 },
+  { id: 'lambo',     name: 'Countach LPI 800-4', sub: 'Italian V12 hypercar',                    trait: 'Nitro monster: fastest, but twitchy',           maxV: 94, accel: 17,   hand: 1.0, brake: 50, nitro: 130, boost: 1.9, grip: 6.8, armor: 1.0,  mass: 1600, price: 80000 },
 ];
 const carIndex = id => Math.max(0, CARS.findIndex(c => c.id === id));
 const SAVE_KEY = 'hr_save_v2';
@@ -321,7 +321,7 @@ function loadSave() {
 let save = loadSave();
 function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} }
 const upOf = def => save.up[def.id] || (save.up[def.id] = { spd: 0, acc: 0, arm: 0 });
-function statsOf(def) { const u = upOf(def); return { maxV: def.maxV * (1 + .04 * u.spd), accel: def.accel * (1 + .07 * u.acc), hand: def.hand, mass: def.mass, armor: 1 - .08 * u.arm }; }
+function statsOf(def) { const u = upOf(def); return { maxV: def.maxV * (1 + .04 * u.spd), accel: def.accel * (1 + .07 * u.acc), hand: def.hand, mass: def.mass, armor: def.armor * (1 - .08 * u.arm), brake: def.brake, nitroCap: def.nitro, boost: def.boost, grip: def.grip }; }
 const upCost = (def, lv) => Math.round((250 + def.price * .04) * (lv + 1) * 1.15 / 10) * 10;
 const paintOf = def => save.paint[def.id] || (def.id === 'compact' ? '#8d7f6a' : PAINTS[0]);
 
@@ -363,7 +363,7 @@ const featured = () => EVENTS[dayNum() % EVENTS.length];
 let state = 'loading', menuScreen = 'home';
 let player = null, traffic = [], rivals = [], race = null;
 let mode = 'endless', diff = 1, activeEvent = null, gIdx = 0;
-let score = 0, dist = 0, combo = 0, comboT = 0, nearCount = 0, crashCount = 0, wreckCount = 0, runCoins = 0, coinChain = 0, coinChainT = 0, oncomingTotal = 0, runTime = 0;
+let stopT = 0, stopped = false; let score = 0, dist = 0, combo = 0, comboT = 0, nearCount = 0, crashCount = 0, wreckCount = 0, runCoins = 0, coinChain = 0, coinChainT = 0, oncomingTotal = 0, runTime = 0;
 let shake = 0, timeScale = 1, slowT = 0, camYaw = 0, camX = 0, spawnT = 0, coinT = 0, deadT = 0, popAcc = 0, menuSlide = 0;
 const coinMult = () => (activeEvent ? activeEvent.coin : 1) * (activeEvent && activeEvent === featured() ? 1.5 : 1);
 const scoreMult = () => activeEvent ? activeEvent.score : 1;
@@ -453,6 +453,7 @@ document.addEventListener('contextmenu', e => e.preventDefault());
 document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play') pauseGame(); });
 function readInput() {
   const L = inp.left || keys.ArrowLeft || keys.KeyA, R = inp.right || keys.ArrowRight || keys.KeyD;
+  if (autoOn) return autoInput();
   return { steer: (R ? 1 : 0) - (L ? 1 : 0), brake: inp.brake || keys.ArrowDown || keys.KeyS || keys.Space, nitro: inp.nitro || keys.ArrowUp || keys.KeyW || keys.ShiftLeft };
 }
 
@@ -611,12 +612,12 @@ function stepPlayer(e, dt, ip) {
   if (!e.dead) {
     const nit = ip.nitro && e.nitro > 0 && grounded;
     if (grounded) {
-      let a = st.accel * Math.max(0, 1 - vf / (st.maxV + (nit ? 24 : 0)));
-      if (nit) { a += st.accel * 1.5; e.nitro = Math.max(0, e.nitro - 16 * dt); if (!e.nitroOn) sfx.nitro(); }
+      let a = st.accel * Math.max(0, 1 - vf / (st.maxV + (nit ? 12 + 8 * st.boost : 0)));
+      if (nit) { a += st.accel * st.boost; e.nitro = Math.max(0, e.nitro - 16 * dt); if (!e.nitroOn) sfx.nitro(); }
       e.nitroOn = nit;
-      if (ip.brake) { vf -= 46 * dt; e.brake = 1; }
+      if (ip.brake) { vf -= st.brake * dt; e.brake = 1; }
       vf += a * dt - (.00055 * vf * vf + .2) * dt;
-      vl *= Math.exp(-(ip.brake ? 3.2 : 6.5) * dt);
+      vl *= Math.exp(-(ip.brake ? st.grip * .5 : st.grip) * dt);
       e.vx = hx * vf + rx * vl; e.vz = hz * vf + rz * vl;
     }
     e.steer += (ip.steer - e.steer) * Math.min(1, dt * 9);
@@ -671,7 +672,7 @@ function spawnTraffic(zFar) {
   for (const o of traffic) if (o.lane === lane && Math.abs(o.z - z) < 40 + L) return false;
   const e = makeCar(def.id, pick(TRAFFIC_PAINTS), def.mass);
   e.lane = lane; e.same = same; e.x = LANES[lane]; e.z = z;
-  e.cruise = same ? (lane === 2 ? rnd(25, 36) : rnd(14, 26)) : rnd(22, 38); e.speed = e.cruise;
+  e.cruise = (same ? (lane === 2 ? rnd(25, 36) : rnd(14, 26)) : rnd(22, 38)) * def.spd; e.speed = e.cruise;
   e.yaw = same ? 0 : Math.PI; e.vz = same ? -e.speed : e.speed;
   e.lights.tail.forEach(s => s.visible = true); e.lights.head.forEach(s => s.visible = !same || night);
   e.pass = false; traffic.push(e); applyTransform(e); return true;
@@ -699,7 +700,7 @@ function makeRivals() {
     const id = pool[i] || LUXURY[i], def = CARS[carIndex(id)];
     const e = makeCar(id, rd.c, def.mass, { kind: 'rival' });
     e.name = rd.n; e.color = rd.c; e.lane = grid[i][0]; e.x = LANES[e.lane]; e.z = race.startZ + grid[i][1]; e.vz = 0; e.speed = 0;
-    e.aiMax = Math.max(40, ps.maxV * fac * rnd(.95, 1.05)); e.aiAcc = Math.max(7, ps.accel * rnd(.92, 1.1) * (.9 + diff * .1)); e.same = true;
+    const rel = .95 + .1 * (def.maxV - 70) / 24; e.aiMax = Math.max(40, ps.maxV * fac * rel * rnd(.97, 1.03)); e.aiAcc = Math.max(7, ps.accel * (.9 + .1 * (def.accel - 12) / 5) * rnd(.95, 1.08) * (.9 + diff * .1)); e.same = true;
     e.lights.head.forEach(s => s.visible = night); applyTransform(e); rivals.push(e);
     const tg = document.createElement('div'); tg.className = 'tg'; tg.textContent = rd.n; tg.style.borderColor = rd.c; tg.style.color = rd.c; $('tags').appendChild(tg); e.tag = tg;
     const dot = document.createElement('u'); dot.style.background = rd.c; e.dot = dot; $('rtrack').appendChild(dot);
@@ -743,14 +744,14 @@ function stepRival(e, dt) {
 function buildPlayer(def, color) {
   if (player) disposeCar(player);
   const e = makeCar(def.id, color, def.mass, { kind: 'player' });
-  e.def = def; e.stats = statsOf(def); e.x = 1.85; e.z = 0; e.nitro = 60; e.steer = 0; e.dmgHP = 100; e.vz = 0; e.nitroOn = false;
+  e.def = def; e.stats = statsOf(def); e.x = 1.85; e.z = 0; e.nitroCap = e.stats.nitroCap; e.nitro = e.nitroCap * .6; e.steer = 0; e.dmgHP = 100; e.vz = 0; e.nitroOn = false;
   e.lights.head.forEach(s => s.visible = false); e.lights.tail.forEach(s => s.scale.set(.7, .7, 1));
   player = e; applyTransform(e); return e;
 }
 function startGame() {
   clearRun(); ensureDay();
   const def = CARS[carIndex(save.sel)]; buildPlayer(def, paintOf(def));
-  score = dist = combo = comboT = nearCount = crashCount = wreckCount = runCoins = coinChain = oncomingTotal = runTime = 0; shake = 0; timeScale = 1; slowT = 0; spawnT = 0; coinT = 2; deadT = 0;
+  score = dist = combo = comboT = nearCount = crashCount = wreckCount = runCoins = coinChain = oncomingTotal = runTime = 0; shake = 0; timeScale = 1; slowT = 0; spawnT = 0; coinT = 2; deadT = 0; stopT = 0; stopped = false;
   setNight(!!(activeEvent && activeEvent.night));
   if (night) player.lights.head.forEach(s => s.visible = true);
   segs.forEach((s, i) => layoutSeg(s, -i * SEG_LEN + SEG_LEN * 1.5 + player.z));
@@ -760,7 +761,7 @@ function startGame() {
     player.x = LANES[2]; player.vz = 0; makeRivals(); $('racebox').classList.add('on'); showCd('3'); sfx.beep();
   } else { race = null; player.vz = -26; for (let i = 0; i < 14; i++) spawnTraffic(rnd(60, 480)); }
   $('evBanner').textContent = activeEvent ? activeEvent.icon + ' ' + activeEvent.name.toUpperCase() : ''; $('evBanner').classList.toggle('on', !!activeEvent);
-  camYaw = 0; camX = player.x; setState('play');
+  camYaw = 0; camX = player.x; setState('play'); popup("DON'T STOP — or you're out!", 'red');
 }
 function clearRun() {
   clearTraffic(); clearRivals(); clearCoins(); race = null; gate.visible = false; beam.visible = false;
@@ -808,20 +809,22 @@ function stepGame(dt) {
   }
   if (race && race.finished) { race.finT += dt; if (race.finT > 2.4 && state === 'play') endGame(); }
   if (state === 'play' && !p.dead && !(race && race.finished)) {
+    // stop completely and you're out
+    if (runTime > 4 && v < 2.5) { stopT += dt; if (stopT > 3) { stopped = true; endGame(); return; } } else stopT = Math.max(0, stopT - dt * 2);
     dist += v * dt;
     if (p.x < -MEDIAN) oncomingTotal += dt;
     const mult = (p.x < 0 ? 2 : 1) * (1 + Math.min(4, combo) * .25) * scoreMult();
     score += v * dt * .55 * mult;
     if (comboT > 0) { comboT -= dt; if (comboT <= 0) combo = 0; }
     if (coinChainT > 0) { coinChainT -= dt; if (coinChainT <= 0) coinChain = 0; }
-    if (!p.nitroOn) p.nitro = Math.min(100, p.nitro + 1.5 * dt);
+    if (!p.nitroOn) p.nitro = Math.min(p.nitroCap, p.nitro + 1.5 * dt);
     for (const e of traffic) {
       if (!e.pass && e.z - p.z > 0 && e.state === 'drive') {
         e.pass = true; const clear = Math.abs(e.x - p.x) - e.hw - p.hw;
         if (clear < 1.35) {
           combo++; comboT = 4; nearCount++; track('near', 1);
           const bonus = Math.round((60 + v * 2.2) * (1 + Math.min(5, combo) * .3) * (p.x < 0 ? 2 : 1) * scoreMult());
-          score += bonus; p.nitro = Math.min(100, p.nitro + 7); popup(`NEAR MISS +${bonus}`); sfx.near();
+          score += bonus; p.nitro = Math.min(p.nitroCap, p.nitro + 7); popup(`NEAR MISS +${bonus}`); sfx.near();
         }
       }
     }
@@ -852,7 +855,7 @@ function endGame() {
   if (state !== 'play') return;
   const s = Math.floor(score), isRace = !!race; let total = runCoins; const lines = [['Coins collected', '🪙 ' + runCoins]];
   const scoreBonus = Math.floor(s / 90 * coinMult()); total += scoreBonus; lines.push(['Score bonus', '🪙 ' + scoreBonus]);
-  let title = 'WRECKED', tcol = 'var(--bad)', board = '';
+  let title = stopped ? 'YOU STOPPED!' : 'WRECKED', tcol = 'var(--bad)', board = '';
   if (isRace) {
     const finished = race.finished, place = finished ? race.place : rivals.length + 1;
     const entries = rivals.map(r => ({ n: r.name, t: r.finished ? r.finishT : race.t + Math.max(0, r.z - race.finishZ) / Math.max(r.aiMax * .85, speedOf(r)) + 1, me: false }));
@@ -909,7 +912,8 @@ function updateHUD(dt) {
   $('sub').textContent = `${Math.floor(dist).toLocaleString()} m · best ${Math.max(save.best, Math.floor(score)).toLocaleString()}`;
   $('rc').textContent = runCoins.toLocaleString();
   $('spd').textContent = Math.round(v * 3.6); track('speed', Math.round(v * 3.6));
-  $('hp').firstElementChild.style.width = Math.round(p.dmgHP) + '%'; $('nit').firstElementChild.style.width = Math.round(p.nitro) + '%';
+  const sw = $('stopWarn'); if (stopT > .8 && state === 'play') { sw.textContent = `KEEP MOVING!  ${Math.max(1, Math.ceil(3 - stopT))}`; sw.classList.add('on'); } else sw.classList.remove('on');
+  $('hp').firstElementChild.style.width = Math.round(p.dmgHP) + '%'; $('nit').firstElementChild.style.width = Math.round(p.nitro / p.nitroCap * 100) + '%';
   const m = $('mult'), parts = []; if (p.x < 0 && !p.dead) parts.push('ONCOMING ×2'); if (combo >= 2) parts.push('COMBO ×' + (1 + Math.min(4, combo) * .25).toFixed(2).replace(/0$/, ''));
   m.textContent = parts.join(' · '); m.classList.toggle('on', parts.length > 0);
 }
@@ -955,6 +959,7 @@ function refreshGarage() {
   const def = CARS[gIdx], owned = !!save.owned[def.id], st = statsOf(def), u = upOf(def);
   $('gName').textContent = def.name; $('gSub').textContent = def.sub + (owned ? '' : '  ·  🔒 locked');
   $('bSpd').style.width = st.maxV / 105 * 100 + '%'; $('bAcc').style.width = st.accel / 21 * 100 + '%'; $('bHnd').style.width = Math.min(100, st.hand / 1.2 * 100) + '%'; $('bArm').style.width = (100 - st.armor * 100) / 40 * 100 + '%';
+  $('bBrk').style.width = st.brake / 56 * 100 + '%'; $('bNit').style.width = st.nitroCap / 130 * 100 + '%'; $('bTgh').style.width = clamp((1.3 - st.armor) / .65, 0, 1) * 100 + '%'; $('bWgt').style.width = def.mass / 2400 * 100 + '%'; $('gTrait').textContent = '★ ' + def.trait;
   for (const [k, id, key] of [['spd', 'upSpd', 'bSpdW'], ['acc', 'upAcc', 'bAccW'], ['arm', 'upArm', 'bArmW']]) {
     const b = $(id), lv = u[k]; b.className = 'ubtn' + (lv >= 5 ? ' max' : ''); b.disabled = !owned;
     b.textContent = lv >= 5 ? 'MAX' : `LV${lv} · 🪙 ${upCost(def, lv).toLocaleString()}`; $(key).classList.toggle('up', lv > 0);
@@ -1065,5 +1070,12 @@ function frame(ts) {
 })();
 
 // debug / test hook
-window.__hr = { get coins() { return runCoins; }, coinData, get state() { return state; }, get player() { return player; }, get traffic() { return traffic; }, get rivals() { return rivals; }, get race() { return race; }, get save() { return save; }, start: startGame, setMode(m, d, ev) { mode = m; if (d != null) diff = d; activeEvent = ev ? EVENTS.find(x => x.id === ev) : null; }, endGame, camera, renderer };
+let autoOn = false;
+function autoInput() {
+  const p = player, cand = p.x > 0 ? [2, 3] : [0, 1];
+  const ttc = lx => { let best = 99; for (const o of [...traffic, ...rivals]) { if (Math.abs(o.x - lx) > 2.2) continue; const dz = p.z - o.z; if (dz > 0 && dz < 90) { const cl = speedOf(p) - fwdSpeed(o); best = Math.min(best, cl > 0 ? dz / cl : 99); } } return best; };
+  let bl = cand[0], bt = -1; for (const l of cand) { const t = ttc(LANES[l]) + (Math.abs(p.x - LANES[l]) < 1 ? .6 : 0); if (t > bt) { bt = t; bl = l; } }
+  const dx = LANES[bl] - p.x; return { steer: Math.abs(dx) < .35 ? 0 : Math.sign(dx), brake: ttc(p.x) < 1.1 && bt < 1.4 ? 1 : 0, nitro: 0 };
+}
+window.__hr = { auto(v) { autoOn = v; }, sim(sec) { const out = { nan: false, maxV: 0 }; for (let i = 0; i < sec * 120; i++) { if (state !== 'play') break; stepGame(1 / 120); const p = player; if (![p.x, p.y, p.z, p.vx, p.vz, p.yaw].every(Number.isFinite)) { out.nan = true; break; } out.maxV = Math.max(out.maxV, speedOf(p)); for (const e of [...traffic, ...rivals]) if (![e.x, e.y, e.z, e.vx, e.vz, e.yaw].every(Number.isFinite)) out.nan = true; } out.state = state; out.score = Math.floor(score); out.dist = Math.floor(dist); out.traffic = traffic.length; out.wrecks = wreckCount; out.hp = Math.round(player.dmgHP); out.stopT = stopT; return out; }, get coins() { return runCoins; }, coinData, get state() { return state; }, get player() { return player; }, get traffic() { return traffic; }, get rivals() { return rivals; }, get race() { return race; }, get save() { return save; }, start: startGame, setMode(m, d, ev) { mode = m; if (d != null) diff = d; activeEvent = ev ? EVENTS.find(x => x.id === ev) : null; }, endGame, camera, renderer };
 })();
