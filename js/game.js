@@ -629,12 +629,13 @@ function stepPlayer(e, dt, ip) {
       e.nitroOn = nit;
       if (ip.brake) { vf -= st.brake * dt; e.brake = 1; }
       vf += a * dt - (.00055 * vf * vf + .2) * dt;
+      vl += e.steer * st.hand * 15 * Math.min(1, Math.max(0, vf) / 20) * dt;   // direct lateral push so the car can stay pointed down the road
       vl *= Math.exp(-(ip.brake ? st.grip * .5 : st.grip) * dt);
       e.vx = hx * vf + rx * vl; e.vz = hz * vf + rz * vl;
     }
     e.steer += (ip.steer - e.steer) * Math.min(1, dt * 9);
-    const maxYaw = (.27 / (1 + Math.max(0, vf) / 60) + .05) * st.hand;
-    const err = wrap(-e.steer * maxYaw - e.yaw), gain = Math.abs(err) > 1.25 ? 2.5 : 30;
+    const maxYaw = (.15 / (1 + Math.max(0, vf) / 60) + .03) * st.hand;
+    const err = wrap(-e.steer * maxYaw - e.yaw), gain = Math.abs(err) > 1.0 ? 9 : 30;
     if (grounded) e.w += (gain * err - 9 * e.w) * dt; else e.w *= Math.exp(-.5 * dt);
     if (Math.abs(e.steer) > .1 && grounded && vf > 10 && Math.abs(vl) > 3) { // tyre squeal / slide smoke
       e.smokeT -= dt; if (e.smokeT <= 0) { e.smokeT = .06; smoke(e.x + rx * e.hw * rnd(-1, 1), .25, e.z + hz * -e.hl, .9, .8, .7); }
