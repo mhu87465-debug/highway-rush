@@ -1,0 +1,9 @@
+<iframe id="hr" allow="fullscreen; autoplay" style="position:fixed;inset:0;width:100%;height:100%;border:0;background:#0b0d14"></iframe>
+<script>
+(function(){
+  var BASE="https://cdn.jsdelivr.net/gh/mhu87465-debug/highway-rush@6b36fffefeba3baf554273d29df867f1a4c9c3ea/";
+  fetch(BASE+"index.html").then(function(r){return r.text()}).then(function(h){
+    document.getElementById("hr").srcdoc=h.replace("<head>",'<head><base href="'+BASE+'">');
+  });
+})();
+</script>
