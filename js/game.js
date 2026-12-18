@@ -155,8 +155,20 @@ function loadModel(id) {
   return fetch('models/car_' + id + '.txt').then(r => { if (!r.ok) throw new Error('model ' + id); return r.text(); }).then(b64 => {
     const bin = atob(b64.trim()), buf = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
     return new Promise((res, rej) => loader.parse(buf.buffer, '', gltf => {
-    const root = gltf.scene; root.updateMatrixWorld(true);
-    const box = new THREE.Box3().setFromObject(root), size = box.getSize(new THREE.Vector3());
+    let root = gltf.scene; root.updateMatrixWorld(true);
+    { // some source models were baked at an angle: find the car's long axis and square it up with the road
+      const pts = [], v = new THREE.Vector3();
+      root.traverse(o => { if (!o.isMesh) return; const pos = o.geometry.attributes.position; for (let i = 0; i < pos.count; i += 3) { v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld); pts.push(v.x, v.z); } });
+      let mx = 0, mz = 0; const n = pts.length / 2; for (let i = 0; i < pts.length; i += 2) { mx += pts[i]; mz += pts[i + 1]; } mx /= n; mz /= n;
+      let sxx = 0, szz = 0, sxz = 0; for (let i = 0; i < pts.length; i += 2) { const x = pts[i] - mx, z = pts[i + 1] - mz; sxx += x * x; szz += z * z; sxz += x * z; }
+      const ang = .5 * Math.atan2(2 * sxz, szz - sxx);
+      if (Math.abs(ang) > .026) {
+        const pivot = new THREE.Group(); pivot.add(root); pivot.rotation.y = -ang; pivot.updateMatrixWorld(true);
+        const c = new THREE.Box3().setFromObject(pivot, true).getCenter(new THREE.Vector3()); pivot.position.set(-c.x, 0, -c.z); root = pivot;
+      }
+    }
+    root.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(root, true), size = box.getSize(new THREE.Vector3());
     root.traverse(o => {
       if (!o.isMesh) return;
       const m = o.material, n = m.name;
@@ -629,12 +641,12 @@ function stepPlayer(e, dt, ip) {
       e.nitroOn = nit;
       if (ip.brake) { vf -= st.brake * dt; e.brake = 1; }
       vf += a * dt - (.00055 * vf * vf + .2) * dt;
-      vl += e.steer * st.hand * 15 * Math.min(1, Math.max(0, vf) / 20) * dt;   // direct lateral push so the car can stay pointed down the road
+      vl += e.steer * st.hand * 22 * Math.min(1, Math.max(0, vf) / 20) * dt;   // direct lateral push so the car can stay pointed down the road
       vl *= Math.exp(-(ip.brake ? st.grip * .5 : st.grip) * dt);
       e.vx = hx * vf + rx * vl; e.vz = hz * vf + rz * vl;
     }
     e.steer += (ip.steer - e.steer) * Math.min(1, dt * 9);
-    const maxYaw = (.15 / (1 + Math.max(0, vf) / 60) + .03) * st.hand;
+    const maxYaw = (.06 / (1 + Math.max(0, vf) / 60) + .015) * st.hand;
     const err = wrap(-e.steer * maxYaw - e.yaw), gain = Math.abs(err) > 1.0 ? 9 : 30;
     if (grounded) { e.w += (gain * err - 9 * e.w) * dt; e.w = clamp(e.w, -5, 5); if (Math.abs(e.yaw) > .5) e.yaw += err * Math.min(1, dt * 3); } else e.w *= Math.exp(-.5 * dt);
     if (Math.abs(e.steer) > .1 && grounded && vf > 10 && Math.abs(vl) > 3) { // tyre squeal / slide smoke
@@ -905,14 +917,14 @@ function updateCamera(dt, menuOrbit) {
     camera.position.set(p.x + Math.sin(a) * r - menuSlide * .3, 1.9 + Math.sin(a * .7) * .3, p.z + Math.cos(a) * r); camera.lookAt(p.x - menuSlide * .5, .6, p.z); return;
   }
   const v = Math.max(0, speedOf(p)), nit = p.nitroOn ? 1 : 0;
-  camYaw += wrap(p.yaw * .55 - camYaw) * Math.min(1, dt * 4);
+  camYaw = 0;   // camera always straight down the road so the car reads as facing forward
   const cdIntro = race && race.cd > 0 ? race.cd / 3 : 0;
   const back = 6.6 + v * .04 + nit * 1.2 + cdIntro * 2.5, up = 2.35 + v * .01 + cdIntro * .8;
-  camX += (p.x - camX) * Math.min(1, dt * 7);
+  camX += (p.x - camX) * Math.min(1, dt * 26);   // stay right behind the car so we never see its side
   const tx = camX + Math.sin(camYaw) * back, tz = p.z + Math.cos(camYaw) * back;
   camPos.set(tx, up + Math.max(0, p.y - p.hh) * .6, tz); camera.position.copy(camPos);
   if (shake > 0) { camera.position.x += rnd(-1, 1) * shake * .25; camera.position.y += rnd(-1, 1) * shake * .2; camera.position.z += rnd(-1, 1) * shake * .12; }
-  camLook.set(camX * .6 + p.x * .4 - Math.sin(camYaw) * 14, 1.2, p.z - Math.cos(camYaw) * 14); camera.lookAt(camLook);
+  camLook.set(camX, 1.2, p.z - Math.cos(camYaw) * 14); camera.lookAt(camLook);
   if (shake > 0) camera.rotation.z += rnd(-1, 1) * shake * .015;
   const fovT = 60 + Math.min(1, v / 90) * 16 + nit * 8 + (p.dead ? -6 : 0);
   camera.fov += (fovT - camera.fov) * Math.min(1, dt * 5); camera.updateProjectionMatrix();
@@ -1092,5 +1104,5 @@ function autoInput() {
   let bl = cand[0], bt = -1; for (const l of cand) { const t = ttc(LANES[l]) + (Math.abs(p.x - LANES[l]) < 1 ? .6 : 0); if (t > bt) { bt = t; bl = l; } }
   const dx = LANES[bl] - p.x; return { steer: Math.abs(dx) < .35 ? 0 : Math.sign(dx), brake: ttc(p.x) < 1.1 && bt < 1.4 ? 1 : 0, nitro: 0 };
 }
-window.__hr = { auto(v) { autoOn = v; }, sim(sec) { const out = { nan: false, maxV: 0 }; for (let i = 0; i < sec * 120; i++) { if (state !== 'play') break; stepGame(1 / 120); const p = player; if (![p.x, p.y, p.z, p.vx, p.vz, p.yaw].every(Number.isFinite)) { out.nan = true; break; } out.maxV = Math.max(out.maxV, speedOf(p)); for (const e of [...traffic, ...rivals]) if (![e.x, e.y, e.z, e.vx, e.vz, e.yaw].every(Number.isFinite)) out.nan = true; } out.state = state; out.score = Math.floor(score); out.dist = Math.floor(dist); out.traffic = traffic.length; out.wrecks = wreckCount; out.hp = Math.round(player.dmgHP); out.stopT = stopT; return out; }, get coins() { return runCoins; }, coinData, get state() { return state; }, get player() { return player; }, get traffic() { return traffic; }, get rivals() { return rivals; }, get race() { return race; }, get save() { return save; }, start: startGame, setMode(m, d, ev) { mode = m; activeEvent = ev ? EVENTS.find(x => x.id === ev) : null; }, endGame, camera, renderer };
+window.__hr = { get templates() { return templates; }, auto(v) { autoOn = v; }, sim(sec) { const out = { nan: false, maxV: 0 }; for (let i = 0; i < sec * 120; i++) { if (state !== 'play') break; stepGame(1 / 120); const p = player; if (![p.x, p.y, p.z, p.vx, p.vz, p.yaw].every(Number.isFinite)) { out.nan = true; break; } out.maxV = Math.max(out.maxV, speedOf(p)); for (const e of [...traffic, ...rivals]) if (![e.x, e.y, e.z, e.vx, e.vz, e.yaw].every(Number.isFinite)) out.nan = true; } out.state = state; out.score = Math.floor(score); out.dist = Math.floor(dist); out.traffic = traffic.length; out.wrecks = wreckCount; out.hp = Math.round(player.dmgHP); out.stopT = stopT; return out; }, get coins() { return runCoins; }, coinData, get state() { return state; }, get player() { return player; }, get traffic() { return traffic; }, get rivals() { return rivals; }, get race() { return race; }, get save() { return save; }, start: startGame, setMode(m, d, ev) { mode = m; activeEvent = ev ? EVENTS.find(x => x.id === ev) : null; }, endGame, camera, renderer };
 })();
