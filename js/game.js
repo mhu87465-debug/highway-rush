@@ -27,6 +27,7 @@ const TRAFFIC_PAINTS = ['#b3262e', '#2b5fb8', '#dfe3e8', '#1d1f24', '#8a9099', '
 // ---------- Renderer / scene ----------
 const canvas = $('gl');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.localClippingEnabled = true;
 let maxPR = Math.min(window.devicePixelRatio || 1, 1.75), pr = maxPR;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(62, 1, 0.2, 700);
@@ -190,8 +191,8 @@ const whiteGlow = new THREE.SpriteMaterial({ map: glowTex, color: 0xfff0c8, tran
 
 function makeCar(id, color, mass, opts = {}) {
   const t = templates[id]; const model = t.root.clone(true);
-  const paints = [];
-  model.traverse(o => { if (o.isMesh && o.material.name === 'paint') { o.material = o.material.clone(); o.material.color.set(color); paints.push(o.material); } });
+  const paints = [], allMats = [];
+  model.traverse(o => { if (!o.isMesh) return; if (o.material.name === 'paint') { o.material = o.material.clone(); o.material.color.set(color); paints.push(o.material); } else if (opts.kind === 'player') o.material = o.material.clone(); if (opts.kind === 'player') allMats.push(o.material); });
   const wrap = new THREE.Group(); wrap.rotation.order = 'YXZ';
   const inner = new THREE.Group(); inner.add(model); inner.position.y = -t.h / 2; wrap.add(inner);
   const sh = new THREE.Mesh(shadowGeo, shadowMat); sh.rotation.x = -Math.PI / 2; sh.scale.set(t.w * 1.5, t.l * 1.25, 1); sh.position.y = -t.h / 2 + .03; wrap.add(sh);
@@ -206,7 +207,7 @@ function makeCar(id, color, mass, opts = {}) {
   scene.add(wrap);
   const e = {
     flames, leanX: 0, leanZ: 0, steer: 0, stats: null, prevVf: null, recoverT: 0, finished: false, finishT: 0, laneCd: 0,
-    id, wrap, inner, model, paints, baseColor: new THREE.Color(color), lights, kind: opts.kind || 'traffic',
+    id, wrap, inner, model, paints, allMats, baseColor: new THREE.Color(color), lights, kind: opts.kind || 'traffic',
     x: 0, y: t.h / 2, z: 0, yaw: 0, pitch: 0, roll: 0, vx: 0, vz: 0, vy: 0, w: 0, wp: 0, wr: 0,
     hl: t.l / 2, hw: t.w / 2, hh: t.h / 2, H: t.h, mass, I: mass * (t.l * t.l + t.w * t.w) / 12,
     state: 'drive', dead: false, dmg: 0, passed: false, speed: 0, same: true, lane: 0, brake: 0, smokeT: 0, age: 0,
@@ -639,9 +640,9 @@ function stepPlayer(e, dt, ip) {
   if (!e.dead) {
     const gas = !!ip.gas;
     if (e.nitro <= .01) e.nitroLock = true; else if (e.nitroLock && !ip.nitro && e.nitro > e.nitroCap * .2) e.nitroLock = false;   // empty tank: let go and wait for a refill, holding can't cheat it
-    const nit = gas && ip.nitro && !e.nitroLock && e.nitro > 0 && grounded;
+    const nit = ip.nitro && !e.nitroLock && e.nitro > 0 && grounded;   // nitro works on its own, no need to hold gas
     if (grounded) {
-      let a = gas ? st.accel * Math.max(0, 1 - vf / (st.maxV + (nit ? 12 + 8 * st.boost : 0))) : 0;
+      let a = (gas || nit) ? st.accel * Math.max(0, 1 - vf / (st.maxV + (nit ? 12 + 8 * st.boost : 0))) : 0;
       if (nit) { a += st.accel * st.boost; e.nitro = Math.max(0, e.nitro - 16 * dt); if (!e.nitroOn) sfx.nitro(); }
       e.nitroOn = nit;
       if (ip.brake) { vf -= st.brake * dt; e.brake = 1; }
@@ -917,7 +918,8 @@ let camMode = save.cam ? 1 : 0;
 const cockpit = new THREE.Group(); cockpit.visible = false; camera.add(cockpit);
 const CK = { dark: new THREE.MeshLambertMaterial({ color: 0x17191f, emissive: 0x080808 }), skin: new THREE.MeshLambertMaterial({ color: 0xe6a96b, emissive: 0x1a1208 }), sleeve: new THREE.MeshLambertMaterial({ color: 0x2f5fc4, emissive: 0x0a1020 }), hood: new THREE.MeshLambertMaterial({ color: 0xaa2222 }) };
 const ckBox = (w, h, d, m, x, y, z, par = cockpit) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); par.add(o); return o; };
-const wheelG = new THREE.Group(); wheelG.position.set(0, -.2, -.64); wheelG.rotation.x = -.62; cockpit.add(wheelG);
+CK.dark.depthTest = CK.skin.depthTest = CK.sleeve.depthTest = false;
+const wheelG = new THREE.Group(); wheelG.position.set(0, -.27, -.66); wheelG.scale.setScalar(.82); wheelG.rotation.x = -.62; cockpit.add(wheelG);
 const spin = new THREE.Group(); wheelG.add(spin);
 { const rim = new THREE.Mesh(new THREE.TorusGeometry(.19, .026, 8, 20), CK.dark); spin.add(rim);
   ckBox(.36, .03, .03, CK.dark, 0, 0, 0, spin); ckBox(.03, .17, .03, CK.dark, 0, -.09, 0, spin); ckBox(.08, .08, .05, CK.dark, 0, 0, 0, spin);
@@ -930,6 +932,7 @@ ckBox(1.5, .16, .36, CK.dark, 0, -.44, -.5, FAKE); ckBox(1.7, .05, .9, CK.dark, 
 const hoodMesh = ckBox(1.3, .05, 1.5, CK.hood, 0, -.36, -1.45, FAKE);
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _z = new THREE.Vector3(0, 0, 1);
 function updateCockpitRig(p, dt) {
+  if (!updateCockpitRig.set) { updateCockpitRig.set = 1; cockpit.traverse(o => { if (o.isMesh) o.renderOrder = 999; }); }
   const target = -p.steer * 1.5; spin.rotation.z += (target - spin.rotation.z) * Math.min(1, dt * 14);
   spin.updateMatrix(); wheelG.updateMatrix();
   [-1, 1].forEach((sx, i) => {
@@ -940,6 +943,16 @@ function updateCockpitRig(p, dt) {
     handArm[i].visible = false;
   });
 }
+// Inside view uses the real car model: its roof and pillars behind the windscreen are sliced away so you look out over your own hood.
+const clipA = new THREE.Plane(), clipB = new THREE.Plane(), clipPair = [clipA, clipB]; let clipOn = false;
+function setClip(p, on) {
+  if (!p.allMats) return;
+  if (on) { clipA.set(new THREE.Vector3(0, -1, 0), p.hh * .3).applyMatrix4(p.wrap.matrixWorld); clipB.set(new THREE.Vector3(0, 0, -1), -p.hl * .5).applyMatrix4(p.wrap.matrixWorld); }
+  if (on === clipOn && p === setClip.last) return;
+  if (!on && clipOn) { p.lights.tail.forEach(l => l.visible = true); p.lights.head.forEach(l => l.visible = night); }
+  clipOn = on; setClip.last = p;
+  for (const m of p.allMats) { m.clippingPlanes = on ? clipPair : null; m.clipIntersection = true; m.needsUpdate = true; }
+}
 function setCamMode(m) { camMode = m; document.body.classList.toggle('inside', !!m); save.cam = m; persist(); const b = $('camBtn'); if (b) b.classList.toggle('on', !!m); }
 
 // ---------- Camera ----------
@@ -949,22 +962,22 @@ function updateCamera(dt, menuOrbit) {
   if (menuOrbit) {
     const a = performance.now() / 4200, r = 6.2;
     camera.fov = 42; camera.updateProjectionMatrix();
-    cockpit.visible = false; p.wrap.visible = true; camera.near = .2; camera.updateProjectionMatrix();
+    setClip(p, false); cockpit.visible = false; p.wrap.visible = true; camera.near = .2; camera.updateProjectionMatrix();
     camera.position.set(p.x + Math.sin(a) * r - menuSlide * .3, 1.9 + Math.sin(a * .7) * .3, p.z + Math.cos(a) * r); camera.lookAt(p.x - menuSlide * .5, .6, p.z); return;
   }
   const inside = camMode === 1 && !p.dead && state !== 'over';
   if (inside) {
-    p.wrap.visible = false; cockpit.visible = true; if (camera.near > .1) { camera.near = .06; camera.updateProjectionMatrix(); }
-    p.wrap.updateMatrixWorld(true);
+    p.wrap.visible = true; cockpit.visible = true; FAKE.visible = false; for (const l of p.lights.tail.concat(p.lights.head, p.flames)) l.visible = false; if (camera.near > .1) { camera.near = .06; camera.updateProjectionMatrix(); }
+    applyTransform(p); p.wrap.updateMatrixWorld(true); setClip(p, true);
     CK.hood.color.copy(p.paints[0] ? p.paints[0].color : CK.hood.color);
-    _a.set(-p.hw * .38, p.hh * .22, p.hl * .08); p.wrap.localToWorld(camera.position.copy(_a));
-    _b.set(-p.hw * .38, p.hh * .2, -30); p.wrap.localToWorld(_b);
+    _a.set(-p.hw * .3, p.hh * .62, p.hl * .02); p.wrap.localToWorld(camera.position.copy(_a));
+    _b.set(-p.hw * .3, p.hh * .55, -30); p.wrap.localToWorld(_b);
     if (shake > 0) { camera.position.x += rnd(-1, 1) * shake * .1; camera.position.y += rnd(-1, 1) * shake * .08; }
     camera.lookAt(_b); if (shake > 0) camera.rotation.z += rnd(-1, 1) * shake * .02;
     const v2 = Math.max(0, speedOf(p)); const fovI = 74 + Math.min(1, v2 / 90) * 10 + (p.nitroOn ? 8 : 0);
     camera.fov += (fovI - camera.fov) * Math.min(1, dt * 5); camera.updateProjectionMatrix(); updateCockpitRig(p, dt); return;
   }
-  cockpit.visible = false; p.wrap.visible = true; if (camera.near < .1) { camera.near = .2; camera.updateProjectionMatrix(); }
+  setClip(p, false); cockpit.visible = false; p.wrap.visible = true; if (camera.near < .1) { camera.near = .2; camera.updateProjectionMatrix(); }
   const v = Math.max(0, speedOf(p)), nit = p.nitroOn ? 1 : 0;
   camYaw = 0;   // camera always straight down the road so the car reads as facing forward
   const cdIntro = race && race.cd > 0 ? race.cd / 3 : 0;
@@ -1130,7 +1143,7 @@ function frame(ts) {
   const lamp = state === 'menu' ? .6 : player.brake ? 1 : .55; player.lights.tail.forEach(s => s.material.opacity = lamp);
   for (const e of traffic) applyTransform(e);
   for (const e of rivals) { applyTransform(e); e.lights.tail.forEach(s => s.material.opacity = e.brake ? 1 : .6); }
-  for (const e of [player, ...rivals]) for (const f of e.flames) { const on = !!(e.nitroOn && e.state === 'drive' && state !== 'menu'); f.visible = on; if (on) { const k = 1 + Math.random() * .5; f.scale.set(.9 * k, 2 * k, 1); } }
+  for (const e of [player, ...rivals]) for (const f of e.flames) { const on = !!(e.nitroOn && e.state === 'drive' && state !== 'menu'); f.visible = on && !(e === player && cockpit.visible); if (on) { const k = 1 + Math.random() * .5; f.scale.set(.9 * k, 2 * k, 1); } }
   if (night && state !== 'menu') { beam.visible = true; const hx = -Math.sin(player.yaw), hz = -Math.cos(player.yaw); beam.position.set(player.x + hx * (player.hl + 17), .06, player.z + hz * (player.hl + 17)); beam.rotation.y = player.yaw; } else beam.visible = false;
   if (race) { gate.position.z = race.finishZ; const dz = player.z - race.finishZ; gate.visible = dz > -80 && dz < 520; }
   updateCoins(clock, d);
