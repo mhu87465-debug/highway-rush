@@ -126,10 +126,14 @@
   #coinHud{display:inline-flex;align-items:center;gap:6px;margin-top:6px;padding:4px 14px;border-radius:20px;background:rgba(0,0,0,.45);border:2px solid rgba(255,200,60,.6);font-weight:900;font-size:20px;font-variant-numeric:tabular-nums}
   #mult{display:block;width:max-content;margin-top:6px;padding:4px 12px;border-radius:12px;background:rgba(255,176,32,.92);color:#201400;font-weight:900;font-size:16px;opacity:0;transition:opacity .15s}
   #mult.on{opacity:1}
-  #hud .tr{position:absolute;right:calc(22px + var(--safe-r));top:calc(14px + var(--safe-t))}
+  #hud .tr{display:flex;gap:12px;position:absolute;right:calc(22px + var(--safe-r));top:calc(14px + var(--safe-t))}
+  #camBtn{pointer-events:auto;width:64px;height:64px;border-radius:18px;background:rgba(0,0,0,.4);border:2px solid rgba(255,255,255,.35);display:flex;align-items:center;justify-content:center}
+  #camBtn.on{background:rgba(255,184,28,.35);border-color:rgba(255,184,28,.9)}
   #pauseBtn{pointer-events:auto;width:64px;height:64px;border-radius:18px;background:rgba(0,0,0,.4);border:2px solid rgba(255,255,255,.35);display:flex;align-items:center;justify-content:center;gap:7px}
   #pauseBtn i{display:block;width:8px;height:26px;background:#fff;border-radius:2px}
   #gauges{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(16px + var(--safe-b));width:260px;text-align:center}
+  body.inside #gauges{bottom:auto;top:calc(78px + var(--safe-t));left:50%;transform:translateX(-50%);width:260px;text-align:center}
+  body.inside #spd{font-size:60px}
   #spd{font-size:84px;font-weight:900;font-style:italic;line-height:.9;font-variant-numeric:tabular-nums;text-shadow:0 3px 14px rgba(0,0,0,.7)}
   #spdu{font-size:15px;opacity:.75;letter-spacing:.2em;margin-bottom:8px}
   .meter{height:12px;border-radius:7px;background:rgba(0,0,0,.45);overflow:hidden;margin:5px 0;border:1px solid rgba(255,255,255,.22)}
@@ -270,7 +274,7 @@
   <div class="tl"><div id="score">0</div><div id="sub">0 m</div><div id="coinHud">🪙 <span id="rc">0</span></div><div id="mult"></div></div>
   <div id="racebox"><div id="racepos">1<small>/4</small></div><div id="rtime">0:00.0</div><div id="rtrack"></div></div>
   <div id="evBanner"></div>
-  <div class="tr"><button id="pauseBtn" aria-label="Pause"><i></i><i></i></button></div>
+  <div class="tr"><button id="camBtn" aria-label="Camera view"><svg viewBox="0 0 48 48" width="34" height="34"><circle cx="24" cy="24" r="17" fill="none" stroke="#fff" stroke-width="3.5"/><circle cx="24" cy="24" r="4" fill="#fff"/><path d="M24 7v13M8 30l12-6M40 30l-12-6" stroke="#fff" stroke-width="3.5" fill="none"/></svg></button><button id="pauseBtn" aria-label="Pause"><i></i><i></i></button></div>
   <div id="gauges">
     <div id="spd">0</div><div id="spdu">KM/H</div>
     <div class="mlabel">DAMAGE</div><div class="meter" id="hp"><i></i></div>

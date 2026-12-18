@@ -637,7 +637,9 @@ function stepPlayer(e, dt, ip) {
     e.leanX += (clamp(ax * .0022, -.05, .05) - e.leanX) * k; e.leanZ += (e.steer * .045 * Math.min(1, Math.abs(vf) / 50) - e.leanZ) * k; }
   e.brake = 0;
   if (!e.dead) {
-    const gas = !!ip.gas, nit = gas && ip.nitro && e.nitro > 0 && grounded;
+    const gas = !!ip.gas;
+    if (e.nitro <= .01) e.nitroLock = true; else if (e.nitroLock && !ip.nitro && e.nitro > e.nitroCap * .2) e.nitroLock = false;   // empty tank: let go and wait for a refill, holding can't cheat it
+    const nit = gas && ip.nitro && !e.nitroLock && e.nitro > 0 && grounded;
     if (grounded) {
       let a = gas ? st.accel * Math.max(0, 1 - vf / (st.maxV + (nit ? 12 + 8 * st.boost : 0))) : 0;
       if (nit) { a += st.accel * st.boost; e.nitro = Math.max(0, e.nitro - 16 * dt); if (!e.nitroOn) sfx.nitro(); }
@@ -778,7 +780,7 @@ function stepRival(e, dt) {
 function buildPlayer(def, color) {
   if (player) disposeCar(player);
   const e = makeCar(def.id, color, def.mass, { kind: 'player' });
-  e.def = def; e.stats = statsOf(def); e.x = 1.85; e.z = 0; e.nitroCap = e.stats.nitroCap; e.nitro = e.nitroCap * .6; e.steer = 0; e.dmgHP = 100; e.vz = 0; e.nitroOn = false;
+  e.def = def; e.stats = statsOf(def); e.x = 1.85; e.z = 0; e.nitroCap = e.stats.nitroCap; e.nitro = e.nitroCap * .6; e.nitroLock = false; e.steer = 0; e.dmgHP = 100; e.vz = 0; e.nitroOn = false;
   e.lights.head.forEach(s => s.visible = false); e.lights.tail.forEach(s => s.scale.set(.7, .7, 1));
   player = e; applyTransform(e); return e;
 }
@@ -849,7 +851,7 @@ function stepGame(dt) {
     score += v * dt * .55 * mult;
     if (comboT > 0) { comboT -= dt; if (comboT <= 0) combo = 0; }
     if (coinChainT > 0) { coinChainT -= dt; if (coinChainT <= 0) coinChain = 0; }
-    if (!p.nitroOn) p.nitro = Math.min(p.nitroCap, p.nitro + 1.5 * dt);
+    if (!p.nitroOn) p.nitro = Math.min(p.nitroCap, p.nitro + (p.nitroLock ? .8 : 1.5) * dt);
     for (const e of traffic) {
       if (!e.pass && e.z - p.z > 0 && e.state === 'drive') {
         e.pass = true; const clear = Math.abs(e.x - p.x) - e.hw - p.hw;
@@ -910,6 +912,35 @@ function endGame() {
   if (isRace && race.finished && race.place === 1) sfx.fanfare();
 }
 
+// ---------- Cockpit view (inside the car: turning wheel, blocky hands) ----------
+let camMode = save.cam ? 1 : 0;
+const cockpit = new THREE.Group(); cockpit.visible = false; camera.add(cockpit);
+const CK = { dark: new THREE.MeshLambertMaterial({ color: 0x17191f, emissive: 0x080808 }), skin: new THREE.MeshLambertMaterial({ color: 0xe6a96b, emissive: 0x1a1208 }), sleeve: new THREE.MeshLambertMaterial({ color: 0x2f5fc4, emissive: 0x0a1020 }), hood: new THREE.MeshLambertMaterial({ color: 0xaa2222 }) };
+const ckBox = (w, h, d, m, x, y, z, par = cockpit) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); par.add(o); return o; };
+const wheelG = new THREE.Group(); wheelG.position.set(0, -.2, -.64); wheelG.rotation.x = -.62; cockpit.add(wheelG);
+const spin = new THREE.Group(); wheelG.add(spin);
+{ const rim = new THREE.Mesh(new THREE.TorusGeometry(.19, .026, 8, 20), CK.dark); spin.add(rim);
+  ckBox(.36, .03, .03, CK.dark, 0, 0, 0, spin); ckBox(.03, .17, .03, CK.dark, 0, -.09, 0, spin); ckBox(.08, .08, .05, CK.dark, 0, 0, 0, spin);
+  ckBox(.09, .03, .03, CK.sleeve, 0, .19, .0, spin); }   // blue top marker so you can see the wheel turn
+const hands = [-1, 1].map(sx => { const g = new THREE.Group(); ckBox(.075, .07, .1, CK.skin, 0, 0, 0, g); ckBox(.095, .04, .035, CK.skin, 0, 0, -.045, g); spin.add(g); g.position.set(sx * .19, 0, 0); return g; });
+const arms = [-1, 1].map(() => ckBox(.085, .085, 1, CK.sleeve, 0, 0, 0));
+const handArm = [-1, 1].map(() => ckBox(.075, .075, .12, CK.skin, 0, 0, 0));
+ckBox(1.5, .16, .36, CK.dark, 0, -.44, -.5); ckBox(1.7, .05, .9, CK.dark, 0, .44, -.3); ckBox(.07, .8, .07, CK.dark, -.66, .08, -.5).rotation.z = .3; ckBox(.07, .8, .07, CK.dark, .66, .08, -.5).rotation.z = -.3; ckBox(.2, .06, .03, CK.dark, 0, .3, -.5);
+const hoodMesh = ckBox(1.3, .05, 1.5, CK.hood, 0, -.36, -1.45);
+const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _z = new THREE.Vector3(0, 0, 1);
+function updateCockpitRig(p, dt) {
+  const target = -p.steer * 1.5; spin.rotation.z += (target - spin.rotation.z) * Math.min(1, dt * 14);
+  spin.updateMatrix(); wheelG.updateMatrix();
+  [-1, 1].forEach((sx, i) => {
+    _a.set(sx * .19, 0, 0).applyMatrix4(spin.matrix).applyMatrix4(wheelG.matrix);   // hand position in rig space
+    _b.set(sx * .38, -.74, .25);                                                     // shoulder
+    const len = _a.distanceTo(_b), dir = _a.clone().sub(_b).normalize();
+    arms[i].position.copy(_b).addScaledVector(dir, len * .42); arms[i].scale.z = len * .84; arms[i].quaternion.setFromUnitVectors(_z, dir);
+    handArm[i].visible = false;
+  });
+}
+function setCamMode(m) { camMode = m; document.body.classList.toggle('inside', !!m); save.cam = m; persist(); const b = $('camBtn'); if (b) b.classList.toggle('on', !!m); }
+
 // ---------- Camera ----------
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
 function updateCamera(dt, menuOrbit) {
@@ -917,8 +948,22 @@ function updateCamera(dt, menuOrbit) {
   if (menuOrbit) {
     const a = performance.now() / 4200, r = 6.2;
     camera.fov = 42; camera.updateProjectionMatrix();
+    cockpit.visible = false; p.wrap.visible = true; camera.near = .2; camera.updateProjectionMatrix();
     camera.position.set(p.x + Math.sin(a) * r - menuSlide * .3, 1.9 + Math.sin(a * .7) * .3, p.z + Math.cos(a) * r); camera.lookAt(p.x - menuSlide * .5, .6, p.z); return;
   }
+  const inside = camMode === 1 && !p.dead && state !== 'over';
+  if (inside) {
+    p.wrap.visible = false; cockpit.visible = true; if (camera.near > .1) { camera.near = .06; camera.updateProjectionMatrix(); }
+    p.wrap.updateMatrixWorld(true);
+    CK.hood.color.copy(p.paints[0] ? p.paints[0].color : CK.hood.color);
+    _a.set(-p.hw * .38, p.hh * .22, p.hl * .08); p.wrap.localToWorld(camera.position.copy(_a));
+    _b.set(-p.hw * .38, p.hh * .2, -30); p.wrap.localToWorld(_b);
+    if (shake > 0) { camera.position.x += rnd(-1, 1) * shake * .1; camera.position.y += rnd(-1, 1) * shake * .08; }
+    camera.lookAt(_b); if (shake > 0) camera.rotation.z += rnd(-1, 1) * shake * .02;
+    const v2 = Math.max(0, speedOf(p)); const fovI = 74 + Math.min(1, v2 / 90) * 10 + (p.nitroOn ? 8 : 0);
+    camera.fov += (fovI - camera.fov) * Math.min(1, dt * 5); camera.updateProjectionMatrix(); updateCockpitRig(p, dt); return;
+  }
+  cockpit.visible = false; p.wrap.visible = true; if (camera.near < .1) { camera.near = .2; camera.updateProjectionMatrix(); }
   const v = Math.max(0, speedOf(p)), nit = p.nitroOn ? 1 : 0;
   camYaw = 0;   // camera always straight down the road so the car reads as facing forward
   const cdIntro = race && race.cd > 0 ? race.cd / 3 : 0;
@@ -1046,7 +1091,8 @@ $('gBack').onclick = () => { sfx.ui(); openScreen('home'); }; $('eBack').onclick
 document.querySelectorAll('.mode').forEach(b => b.onclick = () => { mode = b.dataset.mode; sfx.ui(); refreshHome(); });
 $('evChip').onclick = () => { activeEvent = null; refreshHome(); };
 $('play').onclick = () => { unlockAudio(); startGame(); };
-$('pauseBtn').onclick = pauseGame; $('resume').onclick = resumeGame; $('quit').onclick = () => { if (state === 'paused') { save.dist += dist; track('dist', Math.floor(dist)); persist(); } toMenu(); };
+$('pauseBtn').onclick = pauseGame; $('camBtn').onclick = () => { setCamMode(camMode ? 0 : 1); sfx.ui(); popup(camMode ? 'INSIDE VIEW' : 'CHASE VIEW'); };
+addEventListener('keydown', e => { if (e.code === 'KeyC' && state === 'play') setCamMode(camMode ? 0 : 1); }); $('resume').onclick = resumeGame; $('quit').onclick = () => { if (state === 'paused') { save.dist += dist; track('dist', Math.floor(dist)); persist(); } toMenu(); };
 addEventListener('pagehide', persist); document.addEventListener('visibilitychange', () => { if (document.hidden) persist(); });
 $('retry').onclick = () => startGame(); $('toHome').onclick = toMenu;
 let logoTaps = 0, logoT = 0;
@@ -1097,7 +1143,7 @@ function frame(ts) {
   try {
     await Promise.all(ids.map(id => loadModel(id).then(() => { done++; $('ldfill').style.width = (done / ids.length * 100) + '%'; $('ldtxt').textContent = `Loading cars… ${done}/${ids.length}`; })));
   } catch (e) { $('ldtxt').textContent = 'Could not load car models.'; console.error(e); return; }
-  ensureDay(); buildSwatches(); setState('menu'); openScreen('home'); requestAnimationFrame(frame);
+  setCamMode(camMode); ensureDay(); buildSwatches(); setState('menu'); openScreen('home'); requestAnimationFrame(frame);
 })();
 
 // debug / test hook
