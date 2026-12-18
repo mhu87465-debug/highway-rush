@@ -439,8 +439,11 @@ function spawnCoinLine() {
   }
   coinMesh.instanceColor.needsUpdate = true;
 }
+let bankT = 0;
+function bankSoon() { const n = performance.now(); if (n - bankT > 2500) { bankT = n; persist(); } }
 function collectCoin(c) {
-  c.alive = false; const v = Math.round(c.val * coinMult()); runCoins += v; coinChain++; coinChainT = 1.2; track('coins', 1);
+  c.alive = false; const v = Math.round(c.val * coinMult()); runCoins += v; save.coins += v; bankSoon();   // banked instantly so quitting/closing never loses coins
+  coinChain++; coinChainT = 1.2; track('coins', 1);
   sparks(c.x, 1, c.z, 5, 5); sfx.coin(coinChain);
   const el = $('coinHud'); el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump');
 }
@@ -898,7 +901,7 @@ function endGame() {
     if (finished && (!save.bestRace || race.pt < save.bestRace)) save.bestRace = race.pt;
   }
   if (activeEvent && coinMult() > 1) lines.push(['Event multiplier', '×' + coinMult()]);
-  save.coins += total; save.dist += dist; if (s > save.best) { save.best = s; } track('dist', Math.floor(dist)); persist();
+  save.coins += total - runCoins; save.dist += dist; if (s > save.best) { save.best = s; } track('dist', Math.floor(dist)); persist();
   $('oTitle').textContent = title; $('oTitle').style.color = tcol;
   $('oScore').textContent = s.toLocaleString(); $('oBest').textContent = s >= save.best && s > 0 ? '🏆 New best score!' : 'Best ' + save.best.toLocaleString();
   $('oInfo').textContent = isRace ? `Race time ${race.finished ? fmtT(race.pt) : 'DNF'}${save.bestRace ? ' · best ' + fmtT(save.bestRace) : ''}` : `${(dist / 1000).toFixed(2)} km · ${nearCount} near misses · ${wreckCount} cars wrecked`;
@@ -1043,7 +1046,8 @@ $('gBack').onclick = () => { sfx.ui(); openScreen('home'); }; $('eBack').onclick
 document.querySelectorAll('.mode').forEach(b => b.onclick = () => { mode = b.dataset.mode; sfx.ui(); refreshHome(); });
 $('evChip').onclick = () => { activeEvent = null; refreshHome(); };
 $('play').onclick = () => { unlockAudio(); startGame(); };
-$('pauseBtn').onclick = pauseGame; $('resume').onclick = resumeGame; $('quit').onclick = toMenu;
+$('pauseBtn').onclick = pauseGame; $('resume').onclick = resumeGame; $('quit').onclick = () => { if (state === 'paused') { save.dist += dist; track('dist', Math.floor(dist)); persist(); } toMenu(); };
+addEventListener('pagehide', persist); document.addEventListener('visibilitychange', () => { if (document.hidden) persist(); });
 $('retry').onclick = () => startGame(); $('toHome').onclick = toMenu;
 let logoTaps = 0, logoT = 0;
 $('logo').onclick = () => { if (state !== 'menu') return; const n = performance.now(); logoTaps = n - logoT < 600 ? logoTaps + 1 : 1; logoT = n; if (logoTaps >= 7) { logoTaps = 0; save.coins += 25000; persist(); updateCoinUI(true); sfx.buy(); toast('+25,000 🪙 (dev bonus)'); if (menuScreen === 'garage') refreshGarage(); } };
