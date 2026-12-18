@@ -925,8 +925,9 @@ const spin = new THREE.Group(); wheelG.add(spin);
 const hands = [-1, 1].map(sx => { const g = new THREE.Group(); ckBox(.075, .07, .1, CK.skin, 0, 0, 0, g); ckBox(.095, .04, .035, CK.skin, 0, 0, -.045, g); spin.add(g); g.position.set(sx * .19, 0, 0); return g; });
 const arms = [-1, 1].map(() => ckBox(.085, .085, 1, CK.sleeve, 0, 0, 0));
 const handArm = [-1, 1].map(() => ckBox(.075, .075, .12, CK.skin, 0, 0, 0));
-ckBox(1.5, .16, .36, CK.dark, 0, -.44, -.5); ckBox(1.7, .05, .9, CK.dark, 0, .44, -.3); ckBox(.07, .8, .07, CK.dark, -.66, .08, -.5).rotation.z = .3; ckBox(.07, .8, .07, CK.dark, .66, .08, -.5).rotation.z = -.3; ckBox(.2, .06, .03, CK.dark, 0, .3, -.5);
-const hoodMesh = ckBox(1.3, .05, 1.5, CK.hood, 0, -.36, -1.45);
+const FAKE = new THREE.Group(); cockpit.add(FAKE);   // generic dash, pillars and a hood in your paint colour; the outside model is unchanged and only hidden while you're inside
+ckBox(1.5, .16, .36, CK.dark, 0, -.44, -.5, FAKE); ckBox(1.7, .05, .9, CK.dark, 0, .44, -.3, FAKE); ckBox(.07, .8, .07, CK.dark, -.66, .08, -.5, FAKE).rotation.z = .3; ckBox(.07, .8, .07, CK.dark, .66, .08, -.5, FAKE).rotation.z = -.3;
+const hoodMesh = ckBox(1.3, .05, 1.5, CK.hood, 0, -.36, -1.45, FAKE);
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _z = new THREE.Vector3(0, 0, 1);
 function updateCockpitRig(p, dt) {
   const target = -p.steer * 1.5; spin.rotation.z += (target - spin.rotation.z) * Math.min(1, dt * 14);
