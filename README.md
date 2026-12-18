@@ -24,3 +24,6 @@ Touch: left/right pads, brake, nitro. Keyboard: arrows / WASD, Space brake, Shif
 3. Publish the site. On iPad, tap the game once to start audio.
 
 The embed loads the game from jsDelivr (`cdn.jsdelivr.net`), pinned to a commit so it never changes under you. If a school network blocks that host, an admin needs to allow `cdn.jsdelivr.net`.
+
+### Never re-paste: GitHub Pages
+Repo **Settings → Pages → Deploy from a branch → `main` / `(root)` → Save**. Then in Google Sites use **Insert → Embed → By URL** with `https://mhu87465-debug.github.io/highway-rush/`. Every push to `main` updates the game by itself (about a minute), with no code to copy again.
