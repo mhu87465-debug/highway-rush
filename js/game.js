@@ -12,8 +12,8 @@ const pick = a => a[(Math.random() * a.length) | 0];
 const wrap = a => { a %= TAU; if (a > Math.PI) a -= TAU; if (a < -Math.PI) a += TAU; return a; };
 
 // ---------- Constants ----------
-const LANES = [-5.55, -1.85, 1.85, 5.55];   // 0,1 oncoming (left of median), 2,3 same direction
-const ROAD_HALF = 7.4, WALL_OUT = 7.8, MEDIAN = 0.38;
+const LANES = [-5.55, -1.85, 1.85, 5.55];   // one-way highway: all four lanes run the same way (lane 0 = fast lane)
+const ROAD_HALF = 7.4, WALL_OUT = 7.8;
 const SEG_LEN = 60, NSEG = 10;
 const GRAV = 26;
 const TRAFFIC = [   // spd = cruise-speed multiplier (each model drives like its own kind of car)
@@ -63,9 +63,8 @@ function roadTexture() {
   const U = x => (x + 7.6) / 15.2 * W;
   g.fillStyle = 'rgba(0,0,0,.14)'; for (const x of LANES) { g.fillRect(U(x - 1.15), 0, 22, H); g.fillRect(U(x + .75), 0, 22, H); }
   g.fillStyle = '#e8e8e8'; g.fillRect(U(-7.35) - 4, 0, 9, H); g.fillRect(U(7.35) - 4, 0, 9, H);
-  g.fillStyle = '#f0c020'; g.fillRect(U(-.62), 0, 4, H); g.fillRect(U(.58), 0, 4, H);
   const per = H / 5; g.fillStyle = '#e8e8e8';
-  for (let i = 0; i < 5; i++) { g.fillRect(U(-3.7) - 3, i * per, 6, per * .28); g.fillRect(U(3.7) - 3, i * per, 6, per * .28); }
+  for (let i = 0; i < 5; i++) { g.fillRect(U(-3.7) - 3, i * per, 6, per * .28); g.fillRect(U(0) - 3, i * per, 6, per * .28); g.fillRect(U(3.7) - 3, i * per, 6, per * .28); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.wrapT = THREE.RepeatWrapping; return t;
 }
 function windowTex() {
@@ -93,7 +92,6 @@ const G = {
   road: new THREE.PlaneGeometry(15.2, SEG_LEN),
   shoulder: new THREE.PlaneGeometry(3.4, SEG_LEN),
   grass: new THREE.PlaneGeometry(500, SEG_LEN),
-  median: new THREE.BoxGeometry(MEDIAN * 2, .85, SEG_LEN),
   rail: new THREE.BoxGeometry(.18, .55, SEG_LEN),
   pole: new THREE.CylinderGeometry(.12, .16, 9, 6),
   arm: new THREE.BoxGeometry(2.6, .14, .14),
@@ -109,9 +107,8 @@ function makeSeg() {
   const road = add(G.road, M.road, 0, 0, 0); road.rotation.x = -Math.PI / 2;
   for (const s of [-1, 1]) { const sh = add(G.shoulder, M.shoulder, s * 9.3, -.005, 0); sh.rotation.x = -Math.PI / 2; }
   const gr = add(G.grass, M.grass, 0, -.03, 0); gr.rotation.x = -Math.PI / 2;
-  const median = add(G.median, M.concrete, 0, .425, 0);
   add(G.rail, M.rail, -WALL_OUT - .1, .6, 0); add(G.rail, M.rail, WALL_OUT + .1, .6, 0);
-  const s = { g, median, trees: [], lamps: [], blds: [], gantry: null, z: 0 };
+  const s = { g, trees: [], lamps: [], blds: [], gantry: null, z: 0 };
   // lamps (2 per side)
   for (const side of [-1, 1]) for (let i = 0; i < 2; i++) {
     const L = new THREE.Group();
@@ -310,7 +307,7 @@ const SAVE_KEY = 'hr_save_v2';
 const dayKey = (d = new Date()) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 const dayNum = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 864e5);
 function loadSave() {
-  const d = { coins: 0, owned: { compact: 1 }, sel: 'compact', paint: {}, up: {}, best: 0, bestRace: 0, dist: 0, streak: 0, lastGift: '', day: '', missions: [], stats: { wrecks: 0, near: 0, coins: 0, races: 0, wins: 0 }, muted: false };
+  const d = { coins: 0, owned: { compact: 1 }, sel: 'compact', paint: {}, up: {}, best: 0, bestRace: 0, dist: 0, streak: 0, lastGift: '', day: '', missions: [], lvl: 1, mmBias: 0, lossStreak: 0, stats: { wrecks: 0, near: 0, coins: 0, races: 0, wins: 0 }, muted: false };
   let s = null; try { s = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) {}
   s = Object.assign(d, s || {}); s.stats = Object.assign(d.stats, s.stats || {});
   if (!s.owned || !s.owned.compact) s.owned = Object.assign({ compact: 1 }, s.owned || {});
@@ -319,6 +316,23 @@ function loadSave() {
   return s;
 }
 let save = loadSave();
+// ---- AI matchmaking: rivals drive cars slightly better than yours; they adapt to how you're doing ----
+const power = d => d.maxV + d.accel * 2.2 + d.nitro * .05;
+const RANKED = CARS.slice().sort((a, b) => power(a) - power(b));
+function matchmake() {
+  const my = CARS[carIndex(save.sel)], pi = RANKED.findIndex(c => c.id === my.id), top = RANKED.length - 1;
+  const lvl = save.lvl || 1;
+  const fac = clamp(1.015 + .012 * (lvl - 1) + (save.mmBias || 0), .92, 1.25);
+  const tiers = [pi + 1, pi + 1, pi + 2 + (lvl > 5 ? 1 : 0)].map(i => RANKED[Math.min(top, i)]);
+  return { lvl, fac, cars: tiers.sort(() => Math.random() - .5), pct: Math.round((fac - 1) * 100) };
+}
+function mmReport(place, finished) {
+  const before = save.lvl || 1; let msg = '';
+  if (finished && place === 1) { save.lvl = before + 1; save.mmBias = Math.min(.08, (save.mmBias || 0) + .012); save.lossStreak = 0; msg = `LEVEL UP! LV ${before} → ${save.lvl}`; }
+  else if (finished && place === 2) { save.mmBias = Math.min(.08, (save.mmBias || 0) + .004); save.lossStreak = 0; msg = `Close! Beat the leader to reach LV ${before + 1}`; }
+  else { save.lossStreak = (save.lossStreak || 0) + 1; save.mmBias = Math.max(-.08, (save.mmBias || 0) - .02); msg = 'Matchmaking eased: rivals a bit slower next time'; if (save.lossStreak >= 3 && before > 1) { save.lvl = before - 1; save.lossStreak = 0; msg = `Dropped to LV ${save.lvl} so you can climb again`; } }
+  return msg;
+}
 function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} }
 const upOf = def => save.up[def.id] || (save.up[def.id] = { spd: 0, acc: 0, arm: 0 });
 function statsOf(def) { const u = upOf(def); return { maxV: def.maxV * (1 + .04 * u.spd), accel: def.accel * (1 + .07 * u.acc), hand: def.hand, mass: def.mass, armor: def.armor * (1 - .08 * u.arm), brake: def.brake, nitroCap: def.nitro, boost: def.boost, grip: def.grip }; }
@@ -332,7 +346,7 @@ const MPOOL = [
   { k: 'coins', t: n => `Collect ${n} coins`, g: [40, 90, 160], r: [250, 500, 850], mode: 'sum' },
   { k: 'speed', t: n => `Reach ${n} km/h`, g: [140, 190, 250], r: [200, 400, 700], mode: 'max' },
   { k: 'win', t: n => `Win ${n} AI race${n > 1 ? 's' : ''}`, g: [1, 2, 3], r: [400, 700, 1100], mode: 'sum' },
-  { k: 'oncoming', t: n => `Drive ${n} s in oncoming lanes`, g: [15, 30, 60], r: [250, 450, 800], mode: 'sum' },
+  { k: 'combo', t: n => `Chain a x${n} near-miss combo`, g: [3, 5, 8], r: [250, 450, 800], mode: 'max' },
 ];
 function seeded(str) { let h = 1779033703 ^ str.length; for (let i = 0; i < str.length; i++) { h = Math.imul(h ^ str.charCodeAt(i), 3432918353); h = h << 13 | h >>> 19; } return () => { h = Math.imul(h ^ h >>> 16, 2246822507); h = Math.imul(h ^ h >>> 13, 3266489909); h ^= h >>> 16; return (h >>> 0) / 4294967296; }; }
 function genMissions(day) {
@@ -340,7 +354,7 @@ function genMissions(day) {
   for (let i = 0; i < 3; i++) { const m = pool.splice((r() * pool.length) | 0, 1)[0], tier = Math.min(2, (r() * 3) | 0); out.push({ k: m.k, g: m.g[tier], r: m.r[tier], p: 0, claimed: false }); }
   return out;
 }
-function ensureDay() { const t = dayKey(); if (save.day !== t || !save.missions.length) { save.day = t; save.missions = genMissions(t); persist(); } }
+function ensureDay() { const t = dayKey(); if (save.day !== t || !save.missions.length || save.missions.some(m => !MPOOL.find(x => x.k === m.k))) { save.day = t; save.missions = genMissions(t); persist(); } }
 function track(k, v) {
   for (const m of save.missions) if (m.k === k) { const def = MPOOL.find(x => x.k === k); m.p = def.mode === 'max' ? Math.max(m.p, v) : Math.min(m.g, m.p + v); }
   if (k === 'near') save.stats.near += v; if (k === 'wreck') save.stats.wrecks += v; if (k === 'coins') save.stats.coins += v;
@@ -355,7 +369,7 @@ function giftInfo() {
 const EVENTS = [
   { id: 'rush', icon: '🚦', name: 'Rush Hour', desc: 'Dense traffic · Coins ×2', dens: 1.7, coin: 2, score: 1, cap: 34 },
   { id: 'night', icon: '🌙', name: 'Night Run', desc: 'Lights out · Score ×1.5 · Coins ×1.5', night: true, coin: 1.5, score: 1.5 },
-  { id: 'wrong', icon: '⚠️', name: 'Wrong Way', desc: 'Start in oncoming lanes · Score ×2 · Coins ×1.5', oncoming: .75, coin: 1.5, score: 2, startLane: 1 },
+  { id: 'fast', icon: '⚡', name: 'Fast Lane', desc: 'Traffic moves 35% faster · Score ×2 · Coins ×1.5', spdMul: 1.35, coin: 1.5, score: 2 },
 ];
 const featured = () => EVENTS[dayNum() % EVENTS.length];
 
@@ -405,7 +419,7 @@ function updateCoins(t, dt) {
 }
 function clearCoins() { for (const c of coinData) c.alive = false; }
 function spawnCoinLine() {
-  const lane = (Math.random() * 4) | 0, n = 5 + ((Math.random() * 5) | 0), z0 = player.z - rnd(260, 420), amp = Math.random() < .4 ? 1.1 : 0, val = lane < 2 ? 20 : 10;
+  const lane = (Math.random() * 4) | 0, n = 5 + ((Math.random() * 5) | 0), z0 = player.z - rnd(260, 420), amp = Math.random() < .4 ? 1.1 : 0, val = Math.random() < .2 ? 20 : 10;
   for (let k = 0; k < n; k++) {
     const idx = coinData.findIndex(c => !c.alive); if (idx < 0) break; const c = coinData[idx];
     c.alive = true; c.x = LANES[lane] + Math.sin(k * .9) * amp; c.z = z0 - k * 6.5; c.val = val; c.ph = k * .5;
@@ -565,9 +579,7 @@ function kill() {
 }
 function walls(e, dt) {
   const s = Math.sin(e.yaw), c = Math.cos(e.yaw), ext = Math.abs(c) * e.hw + Math.abs(s) * e.hl;
-  const side = e.x < 0 ? -1 : 1;
-  let lo = -WALL_OUT, hi = WALL_OUT;
-  if (side < 0) hi = -MEDIAN; else lo = MEDIAN;
+  const lo = -WALL_OUT, hi = WALL_OUT;
   let hit = 0;
   if (e.x - ext < lo) { const vn = -e.vx; e.x = lo + ext; if (e.vx < 0) { e.vx = -e.vx * .3; hit = vn; } }
   if (e.x + ext > hi) { const vn = e.vx; e.x = hi - ext; if (e.vx > 0) { e.vx = -e.vx * .3; hit = vn; } }
@@ -649,15 +661,22 @@ function stepTraffic(e, dt) {
       }
     }
     e.speed += clamp(tgt - e.speed, -22 * dt, 6 * dt); e.brake = tgt < e.speed - .5 ? 1 : 0;
-    e.vx = 0; e.vz = e.same ? -e.speed : e.speed; e.x += (LANES[e.lane] - e.x) * Math.min(1, dt * 3); e.z += e.vz * dt;
-    e.yaw = e.same ? 0 : Math.PI; e.w = 0;
-    for (const s of e.lights.tail) s.material.opacity = e.same ? (e.brake ? 1 : .6) : .6;
+    e.vx = 0; e.vz = -e.speed; e.x += (LANES[e.lane] - e.x) * Math.min(1, dt * 3); e.z += e.vz * dt;
+    e.yaw = 0; e.w = 0; e.pitch = e.roll = 0;
+    for (const s of e.lights.tail) s.material.opacity = e.brake ? 1 : .6;
   } else {
     const sp = Math.hypot(e.vx, e.vz), gr = !airborne(e);
     if (gr && sp > .01) { const d = Math.min(sp, (6 + (e.dmg > 40 ? 2 : 0)) * dt), k = (sp - d) / sp; e.vx *= k; e.vz *= k; }
     e.w *= Math.exp(-(gr ? 1.8 : .15) * dt);
     if (sp > 6 && e.smokeT-- < 0) { e.smokeT = 6; smoke(e.x, .8, e.z, 1.8, 2, 1.4, true); }
     stepBody(e, dt);
+    // wrecks never stay slanted across the road: once at rest they pop away
+    e.wreckAge = (e.wreckAge || 0) + dt;
+    if (gr && sp < 1.5) e.restT = (e.restT || 0) + dt; else e.restT = Math.max(0, (e.restT || 0) - dt * .5);
+    if (e.fade > 0 || e.restT > 1.8 || e.wreckAge > 8) {
+      if (!e.fade) { e.fade = 1e-3; smoke(e.x, .8, e.z, 2.2, 2.6, 1.2, true); }
+      e.fade += dt * 2.2; e.wrap.scale.setScalar(Math.max(.001, 1 - e.fade)); if (e.fade >= 1) e.remove = true;
+    }
   }
 }
 function applyTransform(e) {
@@ -666,15 +685,15 @@ function applyTransform(e) {
 // ---------- Spawning ----------
 function spawnTraffic(zFar) {
   const ev = activeEvent;
-  const lane = ev && ev.oncoming ? (Math.random() < ev.oncoming ? (Math.random() * 2) | 0 : 2 + ((Math.random() * 2) | 0)) : (Math.random() * 4) | 0;
-  const same = lane >= 2, def = pick(TRAFFIC), L = templates[def.id].l;
-  const z = player.z - (zFar || rnd(280, 520)) * (same ? 1 : 1.15);
+  const lane = (Math.random() * 4) | 0;
+  const same = true, def = pick(TRAFFIC), L = templates[def.id].l;
+  const z = player.z - (zFar || rnd(280, 520));
   for (const o of traffic) if (o.lane === lane && Math.abs(o.z - z) < 40 + L) return false;
   const e = makeCar(def.id, pick(TRAFFIC_PAINTS), def.mass);
   e.lane = lane; e.same = same; e.x = LANES[lane]; e.z = z;
-  e.cruise = (same ? (lane === 2 ? rnd(25, 36) : rnd(14, 26)) : rnd(22, 38)) * def.spd; e.speed = e.cruise;
-  e.yaw = same ? 0 : Math.PI; e.vz = same ? -e.speed : e.speed;
-  e.lights.tail.forEach(s => s.visible = true); e.lights.head.forEach(s => s.visible = !same || night);
+  e.cruise = [rnd(29, 40), rnd(24, 34), rnd(19, 29), rnd(14, 24)][lane] * def.spd * ((ev && ev.spdMul) || 1); e.speed = e.cruise;
+  e.yaw = 0; e.vz = -e.speed;
+  e.lights.tail.forEach(s => s.visible = true); e.lights.head.forEach(s => s.visible = night);
   e.pass = false; traffic.push(e); applyTransform(e); return true;
 }
 function clearTraffic() { for (const e of traffic) disposeCar(e); traffic.length = 0; }
@@ -693,23 +712,22 @@ function blocker(e, laneX, ahead, behind) {
   return best;
 }
 function makeRivals() {
-  const ps = statsOf(CARS[carIndex(save.sel)]);
-  const pool = LUXURY.filter(id => id !== save.sel).sort(() => Math.random() - .5);
-  const grid = [[2, -10], [3, -10], [3, 0]], fac = [.9, 1.0, 1.08][diff];
+  const ps = statsOf(CARS[carIndex(save.sel)]), mm = matchmake(), fac = mm.fac; race.mm = mm;
+  const grid = [[0, -10], [1, -10], [3, -10]].sort(() => Math.random() - .5);
   RIVAL_DEFS.forEach((rd, i) => {
-    const id = pool[i] || LUXURY[i], def = CARS[carIndex(id)];
-    const e = makeCar(id, rd.c, def.mass, { kind: 'rival' });
-    e.name = rd.n; e.color = rd.c; e.lane = grid[i][0]; e.x = LANES[e.lane]; e.z = race.startZ + grid[i][1]; e.vz = 0; e.speed = 0;
-    const rel = .95 + .1 * (def.maxV - 70) / 24; e.aiMax = Math.max(40, ps.maxV * fac * rel * rnd(.97, 1.03)); e.aiAcc = Math.max(7, ps.accel * (.9 + .1 * (def.accel - 12) / 5) * rnd(.95, 1.08) * (.9 + diff * .1)); e.same = true;
+    const def = mm.cars[i];
+    const e = makeCar(def.id, rd.c, def.mass, { kind: 'rival' });
+    e.name = rd.n; e.carName = def.name; e.color = rd.c; e.lane = grid[i][0]; e.x = LANES[e.lane]; e.z = race.startZ + grid[i][1]; e.vz = 0; e.speed = 0;
+    e.aiMax = Math.max(40, (def.maxV * .5 + ps.maxV * .5) * fac * rnd(.97, 1.03)); e.aiAcc = Math.max(7, (def.accel * .5 + ps.accel * .5) * fac * rnd(.95, 1.06)); e.same = true;
     e.lights.head.forEach(s => s.visible = night); applyTransform(e); rivals.push(e);
-    const tg = document.createElement('div'); tg.className = 'tg'; tg.textContent = rd.n; tg.style.borderColor = rd.c; tg.style.color = rd.c; $('tags').appendChild(tg); e.tag = tg;
+    const tg = document.createElement('div'); tg.className = 'tg'; tg.textContent = rd.n + ' · ' + def.name; tg.style.borderColor = rd.c; tg.style.color = rd.c; $('tags').appendChild(tg); e.tag = tg;
     const dot = document.createElement('u'); dot.style.background = rd.c; e.dot = dot; $('rtrack').appendChild(dot);
   });
   const me = document.createElement('u'); me.style.background = '#fff'; me.textContent = '▲'; player.dot = me; $('rtrack').appendChild(me);
 }
 function recoverRival(e) {
   e.state = 'drive'; e.roll = e.pitch = e.wp = e.wr = e.vy = e.w = e.yaw = 0; e.y = e.hh; e.speed = 0; e.vx = e.vz = 0; e.recoverT = 0;
-  e.lane = e.x > (LANES[2] + LANES[3]) / 2 ? 3 : 2; addDamage(e, -e.dmg); e.lights.tail.forEach(s => s.visible = true); e.lights.head.forEach(s => s.visible = night);
+  e.lane = LANES.reduce((b, x, i) => Math.abs(x - e.x) < Math.abs(LANES[b] - e.x) ? i : b, 0); addDamage(e, -e.dmg); e.lights.tail.forEach(s => s.visible = true); e.lights.head.forEach(s => s.visible = night);
 }
 function stepRival(e, dt) {
   if (e.state === 'wreck') {
@@ -730,7 +748,7 @@ function stepRival(e, dt) {
   if (ah) {
     const gap = ah.dz - ah.o.hl - e.hl;
     if (gap < 26 + e.speed * .7 && ah.os < e.speed + 1) {
-      if (e.laneCd <= 0 && !e.finished) { const nl = e.lane === 2 ? 3 : 2; if (!blocker(e, LANES[nl], 65, 22)) { e.lane = nl; e.laneCd = 1.5; } }
+      if (e.laneCd <= 0 && !e.finished) { for (const nl of (Math.random() < .5 ? [e.lane + 1, e.lane - 1] : [e.lane - 1, e.lane + 1])) if (nl >= 0 && nl < 4 && !blocker(e, LANES[nl], 65, 22)) { e.lane = nl; e.laneCd = 1.5; break; } }
       tgt = Math.min(tgt, Math.max(0, ah.os) * (gap < 10 ? .6 : .95));
     }
   }
@@ -755,7 +773,6 @@ function startGame() {
   setNight(!!(activeEvent && activeEvent.night));
   if (night) player.lights.head.forEach(s => s.visible = true);
   segs.forEach((s, i) => layoutSeg(s, -i * SEG_LEN + SEG_LEN * 1.5 + player.z));
-  if (activeEvent && activeEvent.startLane != null) { player.x = LANES[activeEvent.startLane]; }
   if (mode === 'race') {
     race = { on: true, len: 4000, startZ: 0, finishZ: -4000, t: 0, cd: 3, go: false, finished: false, place: 0, pt: 0, finT: 0, half: false };
     player.x = LANES[2]; player.vz = 0; makeRivals(); $('racebox').classList.add('on'); showCd('3'); sfx.beep();
@@ -812,8 +829,7 @@ function stepGame(dt) {
     // stop completely and you're out
     if (runTime > 4 && v < 2.5) { stopT += dt; if (stopT > 3) { stopped = true; endGame(); return; } } else stopT = Math.max(0, stopT - dt * 2);
     dist += v * dt;
-    if (p.x < -MEDIAN) oncomingTotal += dt;
-    const mult = (p.x < 0 ? 2 : 1) * (1 + Math.min(4, combo) * .25) * scoreMult();
+    const mult = (1 + Math.min(4, combo) * .25) * scoreMult();
     score += v * dt * .55 * mult;
     if (comboT > 0) { comboT -= dt; if (comboT <= 0) combo = 0; }
     if (coinChainT > 0) { coinChainT -= dt; if (coinChainT <= 0) coinChain = 0; }
@@ -822,8 +838,8 @@ function stepGame(dt) {
       if (!e.pass && e.z - p.z > 0 && e.state === 'drive') {
         e.pass = true; const clear = Math.abs(e.x - p.x) - e.hw - p.hw;
         if (clear < 1.35) {
-          combo++; comboT = 4; nearCount++; track('near', 1);
-          const bonus = Math.round((60 + v * 2.2) * (1 + Math.min(5, combo) * .3) * (p.x < 0 ? 2 : 1) * scoreMult());
+          combo++; comboT = 4; nearCount++; track('near', 1); track('combo', combo);
+          const bonus = Math.round((60 + v * 2.2) * (1 + Math.min(5, combo) * .3) * scoreMult());
           score += bonus; p.nitro = Math.min(p.nitroCap, p.nitro + 7); popup(`NEAR MISS +${bonus}`); sfx.near();
         }
       }
@@ -832,7 +848,7 @@ function stepGame(dt) {
     coinT -= dt; if (coinT <= 0) { spawnCoinLine(); coinT = rnd(1.4, 2.8); }
     for (const c of coinData) { if (!c.alive) continue; if (Math.abs(c.z - p.z) < 2.2 && Math.abs(c.x - p.x) < 1.7) collectCoin(c); else if (c.z > p.z + 30 || c.z < p.z - 700) c.alive = false; }
   } else for (const c of coinData) if (c.alive && c.z > p.z + 30) c.alive = false;
-  for (let i = traffic.length - 1; i >= 0; i--) { const e = traffic[i], rel = e.z - p.z; if (rel > 110 || rel < -720 || Math.abs(e.x) > 40) { disposeCar(e); traffic.splice(i, 1); } }
+  for (let i = traffic.length - 1; i >= 0; i--) { const e = traffic[i], rel = e.z - p.z; if (e.remove || rel > 110 || rel < -720 || Math.abs(e.x) > 40) { disposeCar(e); traffic.splice(i, 1); } }
   if (state === 'play' && (!race || race.go)) {
     spawnT -= dt; const dens = (1 + Math.min(1.6, dist / 6000)) * (activeEvent && activeEvent.dens || 1), cap = activeEvent && activeEvent.cap || 26;
     if (spawnT <= 0 && traffic.length < cap) { spawnTraffic(); spawnT = rnd(.25, .8) / dens; }
@@ -862,14 +878,14 @@ function endGame() {
     entries.push({ n: 'YOU', t: finished ? race.pt : 1e9, me: true });
     entries.sort((a, b) => a.t - b.t);
     board = entries.map((e, i) => `<div class="${e.me ? 'me' : ''}"><span>${i + 1}</span><span>${e.n}</span><span>${e.t >= 1e8 ? 'DNF' : fmtT(e.t)}</span></div>`).join('');
-    const reward = finished ? Math.round([800, 500, 300, 150][place - 1] * [.6, 1, 1.6][diff] * coinMult()) : 40;
+    const reward = finished ? Math.round([800, 500, 300, 150][place - 1] * Math.min(2.6, 1 + .12 * ((race.mm ? race.mm.lvl : 1) - 1)) * coinMult()) : 40;
     total += reward; lines.push([finished ? `Race reward (P${place})` : 'Race reward (DNF)', '🪙 ' + reward]);
     if (finished) { title = place === 1 ? '🏆 VICTORY!' : 'P' + place + ' FINISH'; tcol = place === 1 ? 'var(--acc)' : '#fff'; if (place === 1) { track('win', 1); save.stats.wins++; } }
-    track('race', 1); save.stats.races++;
+    track('race', 1); save.stats.races++; const mmMsg = mmReport(place, finished); lines.push(['Matchmaking', mmMsg]);
     if (finished && (!save.bestRace || race.pt < save.bestRace)) save.bestRace = race.pt;
   }
   if (activeEvent && coinMult() > 1) lines.push(['Event multiplier', '×' + coinMult()]);
-  save.coins += total; save.dist += dist; if (s > save.best) { save.best = s; } track('dist', Math.floor(dist)); track('oncoming', Math.floor(oncomingTotal)); persist();
+  save.coins += total; save.dist += dist; if (s > save.best) { save.best = s; } track('dist', Math.floor(dist)); persist();
   $('oTitle').textContent = title; $('oTitle').style.color = tcol;
   $('oScore').textContent = s.toLocaleString(); $('oBest').textContent = s >= save.best && s > 0 ? '🏆 New best score!' : 'Best ' + save.best.toLocaleString();
   $('oInfo').textContent = isRace ? `Race time ${race.finished ? fmtT(race.pt) : 'DNF'}${save.bestRace ? ' · best ' + fmtT(save.bestRace) : ''}` : `${(dist / 1000).toFixed(2)} km · ${nearCount} near misses · ${wreckCount} cars wrecked`;
@@ -914,7 +930,7 @@ function updateHUD(dt) {
   $('spd').textContent = Math.round(v * 3.6); track('speed', Math.round(v * 3.6));
   const sw = $('stopWarn'); if (stopT > .8 && state === 'play') { sw.textContent = `KEEP MOVING!  ${Math.max(1, Math.ceil(3 - stopT))}`; sw.classList.add('on'); } else sw.classList.remove('on');
   $('hp').firstElementChild.style.width = Math.round(p.dmgHP) + '%'; $('nit').firstElementChild.style.width = Math.round(p.nitro / p.nitroCap * 100) + '%';
-  const m = $('mult'), parts = []; if (p.x < 0 && !p.dead) parts.push('ONCOMING ×2'); if (combo >= 2) parts.push('COMBO ×' + (1 + Math.min(4, combo) * .25).toFixed(2).replace(/0$/, ''));
+  const m = $('mult'), parts = []; if (combo >= 2) parts.push('COMBO ×' + (1 + Math.min(4, combo) * .25).toFixed(2).replace(/0$/, ''));
   m.textContent = parts.join(' · '); m.classList.toggle('on', parts.length > 0);
 }
 function updateRaceHud() {
@@ -949,7 +965,7 @@ function openScreen(n) {
 function refreshHome() {
   ensureDay();
   document.querySelectorAll('.mode').forEach(b => b.classList.toggle('sel', b.dataset.mode === mode));
-  document.querySelectorAll('[data-diff]').forEach(b => b.classList.toggle('sel', +b.dataset.diff === diff));
+  { const mm = matchmake(); $('mmInfo').innerHTML = `LEVEL <b>${mm.lvl}</b> · rivals: ${[...new Set(mm.cars.map(c => c.name))].join(', ')}`; }
   $('raceOpts').style.visibility = mode === 'race' ? 'visible' : 'hidden';
   const ec = $('evChip'); ec.classList.toggle('on', !!activeEvent); ec.textContent = activeEvent ? `${activeEvent.icon} ${activeEvent.name} ✕` : '';
   const def = CARS[carIndex(save.sel)], u = upOf(def); $('carTag').textContent = `${def.name}  ·  upgrades ${u.spd + u.acc + u.arm}/15`;
@@ -1012,7 +1028,6 @@ $('upSpd').onclick = () => upgrade('spd'); $('upAcc').onclick = () => upgrade('a
 $('goGarage').onclick = () => { sfx.ui(); openScreen('garage'); }; $('goEvents').onclick = () => { sfx.ui(); openScreen('events'); };
 $('gBack').onclick = () => { sfx.ui(); openScreen('home'); }; $('eBack').onclick = () => { sfx.ui(); openScreen('home'); };
 document.querySelectorAll('.mode').forEach(b => b.onclick = () => { mode = b.dataset.mode; sfx.ui(); refreshHome(); });
-document.querySelectorAll('[data-diff]').forEach(b => b.onclick = () => { diff = +b.dataset.diff; sfx.ui(); refreshHome(); });
 $('evChip').onclick = () => { activeEvent = null; refreshHome(); };
 $('play').onclick = () => { unlockAudio(); startGame(); };
 $('pauseBtn').onclick = pauseGame; $('resume').onclick = resumeGame; $('quit').onclick = toMenu;
@@ -1054,7 +1069,6 @@ function frame(ts) {
   for (const e of [player, ...rivals]) for (const f of e.flames) { const on = !!(e.nitroOn && e.state === 'drive' && state !== 'menu'); f.visible = on; if (on) { const k = 1 + Math.random() * .5; f.scale.set(.9 * k, 2 * k, 1); } }
   if (night && state !== 'menu') { beam.visible = true; const hx = -Math.sin(player.yaw), hz = -Math.cos(player.yaw); beam.position.set(player.x + hx * (player.hl + 17), .06, player.z + hz * (player.hl + 17)); beam.rotation.y = player.yaw; } else beam.visible = false;
   if (race) { gate.position.z = race.finishZ; const dz = player.z - race.finishZ; gate.visible = dz > -80 && dz < 520; }
-  for (const sg of segs) sg.median.visible = state !== 'menu';
   updateCoins(clock, d);
   renderer.render(scene, camera);
 }
@@ -1072,10 +1086,10 @@ function frame(ts) {
 // debug / test hook
 let autoOn = false;
 function autoInput() {
-  const p = player, cand = p.x > 0 ? [2, 3] : [0, 1];
+  const p = player, cand = [0, 1, 2, 3].filter(l => Math.abs(LANES[l] - p.x) < 4.2);
   const ttc = lx => { let best = 99; for (const o of [...traffic, ...rivals]) { if (Math.abs(o.x - lx) > 2.2) continue; const dz = p.z - o.z; if (dz > 0 && dz < 90) { const cl = speedOf(p) - fwdSpeed(o); best = Math.min(best, cl > 0 ? dz / cl : 99); } } return best; };
   let bl = cand[0], bt = -1; for (const l of cand) { const t = ttc(LANES[l]) + (Math.abs(p.x - LANES[l]) < 1 ? .6 : 0); if (t > bt) { bt = t; bl = l; } }
   const dx = LANES[bl] - p.x; return { steer: Math.abs(dx) < .35 ? 0 : Math.sign(dx), brake: ttc(p.x) < 1.1 && bt < 1.4 ? 1 : 0, nitro: 0 };
 }
-window.__hr = { auto(v) { autoOn = v; }, sim(sec) { const out = { nan: false, maxV: 0 }; for (let i = 0; i < sec * 120; i++) { if (state !== 'play') break; stepGame(1 / 120); const p = player; if (![p.x, p.y, p.z, p.vx, p.vz, p.yaw].every(Number.isFinite)) { out.nan = true; break; } out.maxV = Math.max(out.maxV, speedOf(p)); for (const e of [...traffic, ...rivals]) if (![e.x, e.y, e.z, e.vx, e.vz, e.yaw].every(Number.isFinite)) out.nan = true; } out.state = state; out.score = Math.floor(score); out.dist = Math.floor(dist); out.traffic = traffic.length; out.wrecks = wreckCount; out.hp = Math.round(player.dmgHP); out.stopT = stopT; return out; }, get coins() { return runCoins; }, coinData, get state() { return state; }, get player() { return player; }, get traffic() { return traffic; }, get rivals() { return rivals; }, get race() { return race; }, get save() { return save; }, start: startGame, setMode(m, d, ev) { mode = m; if (d != null) diff = d; activeEvent = ev ? EVENTS.find(x => x.id === ev) : null; }, endGame, camera, renderer };
+window.__hr = { auto(v) { autoOn = v; }, sim(sec) { const out = { nan: false, maxV: 0 }; for (let i = 0; i < sec * 120; i++) { if (state !== 'play') break; stepGame(1 / 120); const p = player; if (![p.x, p.y, p.z, p.vx, p.vz, p.yaw].every(Number.isFinite)) { out.nan = true; break; } out.maxV = Math.max(out.maxV, speedOf(p)); for (const e of [...traffic, ...rivals]) if (![e.x, e.y, e.z, e.vx, e.vz, e.yaw].every(Number.isFinite)) out.nan = true; } out.state = state; out.score = Math.floor(score); out.dist = Math.floor(dist); out.traffic = traffic.length; out.wrecks = wreckCount; out.hp = Math.round(player.dmgHP); out.stopT = stopT; return out; }, get coins() { return runCoins; }, coinData, get state() { return state; }, get player() { return player; }, get traffic() { return traffic; }, get rivals() { return rivals; }, get race() { return race; }, get save() { return save; }, start: startGame, setMode(m, d, ev) { mode = m; activeEvent = ev ? EVENTS.find(x => x.id === ev) : null; }, endGame, camera, renderer };
 })();
