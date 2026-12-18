@@ -27,3 +27,6 @@ The embed loads the game from jsDelivr (`cdn.jsdelivr.net`), pinned to a commit 
 
 ### Never re-paste: GitHub Pages
 Repo **Settings → Pages → Deploy from a branch → `main` / `(root)` → Save**. Then in Google Sites use **Insert → Embed → By URL** with `https://mhu87465-debug.github.io/highway-rush/`. Every push to `main` updates the game by itself (about a minute), with no code to copy again.
+
+## Home-screen icon
+Open the game's own URL in Safari (not inside Google Sites), tap **Share → Add to Home Screen**. The Highway Rush icon (`icons/`) and fullscreen launch come from `manifest.webmanifest` and the Apple touch icon.

@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+<defs>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b1f4b"/><stop offset=".55" stop-color="#ff7a3d"/><stop offset="1" stop-color="#ffc15a"/></linearGradient>
+<linearGradient id="road" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3d47"/><stop offset="1" stop-color="#14161c"/></linearGradient>
+<linearGradient id="car" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff4b5c"/><stop offset="1" stop-color="#b3122a"/></linearGradient>
+<radialGradient id="sun" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff3c2"/><stop offset="1" stop-color="#fff3c2" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="1024" height="1024" fill="url(#sky)"/>
+<circle cx="512" cy="470" r="330" fill="url(#sun)"/>
+<g fill="#10122b" opacity=".95"><rect x="120" y="360" width="90" height="230"/><rect x="215" y="300" width="70" height="290"/><rect x="290" y="400" width="80" height="190"/><rect x="660" y="390" width="80" height="200"/><rect x="745" y="320" width="70" height="270"/><rect x="820" y="380" width="90" height="210"/></g>
+<polygon points="0,590 1024,590 1024,1024 0,1024" fill="#1d3a22"/>
+<polygon points="440,560 584,560 1024,1024 0,1024" fill="url(#road)"/>
+<g fill="#f1f1f1"><polygon points="505,585 519,585 524,640 500,640"/><polygon points="497,665 527,665 540,760 484,760"/><polygon points="486,800 538,800 566,940 458,940"/></g>
+<polygon points="440,560 452,560 40,1024 0,1024 0,1010" fill="#e8e8e8" opacity=".9"/>
+<polygon points="572,560 584,560 1024,1010 1024,1024 984,1024" fill="#e8e8e8" opacity=".9"/>
+<g transform="translate(512 770)">
+<ellipse cx="0" cy="118" rx="215" ry="34" fill="#000" opacity=".45"/>
+<rect x="-190" y="78" width="70" height="60" rx="14" fill="#0b0b0e"/><rect x="120" y="78" width="70" height="60" rx="14" fill="#0b0b0e"/>
+<path d="M-200 90 Q-210 20 -160 -2 L-110 -70 Q-90 -92 -50 -92 L50 -92 Q90 -92 110 -70 L160 -2 Q210 20 200 90 Z" fill="url(#car)"/>
+<path d="M-98 -58 L-70 -78 L70 -78 L98 -58 L112 -14 L-112 -14 Z" fill="#17202e"/>
+<path d="M-88 -52 L-66 -68 L-6 -68 L-6 -22 L-100 -22 Z" fill="#ffffff" opacity=".12"/>
+<rect x="-176" y="22" width="108" height="34" rx="12" fill="#ffefe0"/><rect x="68" y="22" width="108" height="34" rx="12" fill="#ffefe0"/>
+<rect x="-176" y="22" width="108" height="34" rx="12" fill="#ff2a1a" opacity=".85"/><rect x="68" y="22" width="108" height="34" rx="12" fill="#ff2a1a" opacity=".85"/>
+<rect x="-70" y="60" width="140" height="22" rx="8" fill="#f3f3f3"/>
+</g>
+<text x="512" y="190" font-family="Arial Black, Impact, sans-serif" font-weight="900" font-style="italic" font-size="150" text-anchor="middle" fill="#fff" stroke="#10122b" stroke-width="10" paint-order="stroke">HIGHWAY</text>
+<text x="512" y="320" font-family="Arial Black, Impact, sans-serif" font-weight="900" font-style="italic" font-size="150" text-anchor="middle" fill="#ffb81c" stroke="#10122b" stroke-width="10" paint-order="stroke">RUSH</text>
+</svg>
