@@ -169,9 +169,11 @@
   .pad small{position:absolute;bottom:10px;font-size:13px;letter-spacing:.18em;opacity:.8}
   #cLeft{left:calc(22px + var(--safe-l))}
   #cRight{left:calc(190px + var(--safe-l))}
-  #cBrake{right:calc(190px + var(--safe-r));background:rgba(255,77,94,.18);border-color:rgba(255,77,94,.7)}
-  #cNitro{right:calc(22px + var(--safe-r));background:rgba(53,224,255,.18);border-color:rgba(53,224,255,.8);height:190px}
-  #cBrake.down{background:rgba(255,77,94,.5)} #cNitro.down{background:rgba(53,224,255,.5)}
+  #cBrake{right:calc(312px + var(--safe-r));width:112px;background:rgba(255,77,94,.18);border-color:rgba(255,77,94,.7)}
+  #cGas{right:calc(22px + var(--safe-r));height:190px;background:rgba(80,230,120,.18);border-color:rgba(80,230,120,.8)}
+  #cNitro{right:calc(190px + var(--safe-r));width:100px;height:100px;font-size:38px;border-radius:26px;background:rgba(53,224,255,.18);border-color:rgba(53,224,255,.8)}
+  #cNitro small{font-size:10px;bottom:6px}
+  #cBrake.down{background:rgba(255,77,94,.5)} #cNitro.down{background:rgba(53,224,255,.5)} #cGas.down{background:rgba(80,230,120,.5)}
 
   /* modals */
   .modal{background:rgba(6,8,14,.74);display:none;align-items:center;justify-content:center;pointer-events:auto}
@@ -240,7 +242,7 @@
       <div class="urow"><span>Top speed</span><div class="bar" id="bSpdW"><i id="bSpd"></i></div><button class="ubtn" id="upSpd">UPGRADE</button></div>
       <div class="urow"><span>Acceleration</span><div class="bar" id="bAccW"><i id="bAcc"></i></div><button class="ubtn" id="upAcc">UPGRADE</button></div>
       <div class="urow"><span>Armor</span><div class="bar" id="bArmW"><i id="bArm"></i></div><button class="ubtn" id="upArm">UPGRADE</button></div>
-      <div class="urow"><span>Handling</span><div class="bar"><i id="bHnd"></i></div><span></span></div>
+      <div class="urow"><span>Handling</span><div class="bar" id="bHndW"><i id="bHnd"></i></div><button class="ubtn" id="upHnd">UPGRADE</button></div>
       <div class="urow"><span>Braking</span><div class="bar"><i id="bBrk"></i></div><span></span></div>
       <div class="urow"><span>Nitro tank</span><div class="bar"><i id="bNit"></i></div><span></span></div>
       <div class="urow"><span>Toughness</span><div class="bar"><i id="bTgh"></i></div><span></span></div>
@@ -282,6 +284,7 @@
   <div class="pad" id="cLeft" data-ctl="left">◀</div>
   <div class="pad" id="cRight" data-ctl="right">▶</div>
   <div class="pad" id="cBrake" data-ctl="brake"><small>BRAKE</small>■</div>
+  <div class="pad" id="cGas" data-ctl="gas"><small>GAS</small>▲</div>
   <div class="pad" id="cNitro" data-ctl="nitro"><small>NITRO</small>⚡</div>
 </div>
 
