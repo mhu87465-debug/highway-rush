@@ -17,3 +17,10 @@ Tip: use a full-width section and the "Full page" layout so the game fills the i
 
 ## Controls
 Touch: left/right pads, brake, nitro. Keyboard: arrows / WASD, Space brake, Shift/W nitro, Esc pause.
+
+## Embed in Google Sites (works on school iPads)
+1. Open `embed.html` in this repo and copy everything.
+2. In Google Sites: **Insert → Embed → Embed code**, paste, then make the box full width and tall.
+3. Publish the site. On iPad, tap the game once to start audio.
+
+The embed loads the game from jsDelivr (`cdn.jsdelivr.net`), pinned to a commit so it never changes under you. If a school network blocks that host, an admin needs to allow `cdn.jsdelivr.net`.

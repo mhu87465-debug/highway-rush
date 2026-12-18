@@ -1,9 +1,23 @@
-<iframe id="hr" allow="fullscreen; autoplay" style="position:fixed;inset:0;width:100%;height:100%;border:0;background:#0b0d14"></iframe>
+<!-- Highway Rush: Google Sites embed. Insert > Embed > Embed code, paste everything below, set the box to full size. -->
+<div id="hrwrap" style="position:relative;width:100%;height:100vh;min-height:560px;background:#0b0d14;overflow:hidden">
+  <iframe id="hr" allow="fullscreen; autoplay" allowfullscreen scrolling="no"
+    style="position:absolute;inset:0;width:100%;height:100%;border:0;background:#0b0d14;touch-action:none"></iframe>
+  <div id="hrmsg" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;color:#fff;font:600 18px -apple-system,Helvetica,Arial,sans-serif;text-align:center;padding:20px">
+    Loading Highway Rush…
+  </div>
+</div>
 <script>
-(function(){
-  var BASE="https://cdn.jsdelivr.net/gh/mhu87465-debug/highway-rush@2a246e62369743647f95ce84d34d3e19c4f27497/";
-  fetch(BASE+"index.html").then(function(r){return r.text()}).then(function(h){
-    document.getElementById("hr").srcdoc=h.replace("<head>",'<head><base href="'+BASE+'">');
-  });
+(function () {
+  var BASE = "https://cdn.jsdelivr.net/gh/mhu87465-debug/highway-rush@2a246e62369743647f95ce84d34d3e19c4f27497/";
+  var msg = document.getElementById("hrmsg");
+  fetch(BASE + "index.html")
+    .then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); })
+    .then(function (h) {
+      document.getElementById("hr").srcdoc = h.replace("<head>", '<head><base href="' + BASE + '">');
+      setTimeout(function () { msg.style.display = "none"; }, 1500);
+    })
+    .catch(function () {
+      msg.innerHTML = "Couldn't load the game. The school network may be blocking cdn.jsdelivr.net.<br>Ask your admin to allow it, or try again.";
+    });
 })();
 </script>
